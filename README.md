@@ -11,7 +11,7 @@ colour themes, no account.
 - **Metronome** — 50–250 BPM, 2/4 · 3/4 · 4/4 · 6/8, subdivisions (1/4, 1/8, 1/8T, 1/16), three sounds (Click,
   Woodblock, Voice — every bar counted aloud over the click), tap tempo, a swinging drawing that follows the beat.
   Timing comes from the Web Audio clock with look-ahead scheduling, so it stays exact in a background tab.
-- **Sheets** — a library of drum sheets (list or grid), eight sample grooves, rename / duplicate / delete, export and
+- **Sheets** — a library of drum sheets (list or grid), four sample grooves, rename / duplicate / delete, export and
   import `.taptap.json`, restore the samples.
 - **Editor** — five-line percussion staff (hands up, feet down, beamed by beat, accents, ghost notes, flams, open
   hi-hat, simile bars), a top-down drum kit you can play, a pad grid of every 1/16 step, 13 lanes (crash 1 & 2, ride,

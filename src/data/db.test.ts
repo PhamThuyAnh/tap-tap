@@ -45,6 +45,19 @@ describe('loadSheets', () => {
     expect(list.map((s) => s.id)).toEqual(['g-new', 'mine', 'g-ballad']);
   });
 
+  it('removes a retired sample the user never edited and keeps one they changed', async () => {
+    const stamp = '2026-11-10T08:00:00Z';
+    const old = (id: string): Sheet => ({ ...sample(id), created: stamp, updated: stamp });
+    await loadSheets([sample('g-rock'), old('g-old'), old('g-old2')], d);
+    await saveSheet({ ...old('g-old2'), title: 'Mine now', updated: '2026-11-20T10:00:00Z' }, d);
+    const list = await loadSheets([sample('g-rock')], d, null, { 'g-old': stamp, 'g-old2': stamp });
+    expect(list.map((s) => s.id)).toEqual(['g-rock', 'g-old2']);
+    expect((await loadSheets([sample('g-rock')], d, null, { 'g-old': stamp })).map((s) => s.id)).toEqual([
+      'g-rock',
+      'g-old2',
+    ]);
+  });
+
   it('imports the demo localStorage data on first run instead of the samples', async () => {
     const storage = {
       [LEGACY_SHEETS_KEY]: JSON.stringify([

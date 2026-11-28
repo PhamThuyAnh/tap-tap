@@ -1216,24 +1216,30 @@ export function SheetEditor(props: SheetEditorProps) {
         {shortcuts ? <kbd className="tt-seg__key">R</kbd> : null}
       </Button>
     );
+    /* a narrow kit panel (a side column) has no room for the hint next to the Record button: it gets its own line
+       under the head instead of being cut off */
+    const narrow = sizes.kit[0] < 560;
+    const hint = (
+      <span key="hint" className={cx('tt-panelhead__hint', narrow && 'tt-kit__hint', rec && 'is-rec')}>
+        {rec ? c.kitHintRec : c.kitHintIdle}
+      </span>
+    );
     return panel(
       'kit',
       area,
-      [
-        recBtn,
-        <span key="hint" className={cx('tt-panelhead__hint', rec && 'is-rec')}>
-          {rec ? c.kitHintRec : c.kitHintIdle}
-        </span>,
-      ],
-      <DrumKit
-        active={litLanes}
-        activeKey={head == null ? null : head}
-        onHit={(id) => hitKit(id)}
-        sound={!props.mute}
-        pulse={pulse}
-        showKeys={shortcuts}
-        label={c.kitLabel}
-      />,
+      [recBtn, narrow ? null : hint],
+      <>
+        {narrow ? hint : null}
+        <DrumKit
+          active={litLanes}
+          activeKey={head == null ? null : head}
+          onHit={(id) => hitKit(id)}
+          sound={!props.mute}
+          pulse={pulse}
+          showKeys={shortcuts}
+          label={c.kitLabel}
+        />
+      </>,
       opt,
     );
   }

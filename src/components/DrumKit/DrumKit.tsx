@@ -217,8 +217,9 @@ export function DrumKit(props: DrumKitProps) {
   }, [props.pulse && props.pulse.n]);
   return (
     <div className={cx('tt-kit', props.className)}>
-      <svg viewBox="0 0 640 420" className="tt-kit__svg" role="group" aria-label={props.label || 'Drum kit'}>
-        <rect className="k-floor" x={0} y={0} width={640} height={420} />
+      {/* the view starts 8 px in: the ride (x 566, r 70, halo r 81) then fits with its halo when it is struck */}
+      <svg viewBox="8 0 640 420" className="tt-kit__svg" role="group" aria-label={props.label || 'Drum kit'}>
+        <rect className="k-floor" x={0} y={0} width={648} height={420} />
         <g className="k-throne" aria-hidden>
           <path className="k-seat" d="M276 420a46 46 0 0 1 92 0z" />
           <path className="k-cushion" d="M288 420a34 34 0 0 1 68 0z" />

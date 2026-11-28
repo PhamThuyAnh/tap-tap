@@ -20,7 +20,7 @@ nothing pushed or deployed (see `PUBLISH.md`).
 - [x] `src/hooks/` — useControlled, usePlaybackClaim, useTempoPress
 - [x] `src/audio/` — context + warm-up, look-ahead clock, click sets/tone, voice counts (URL-loaded, onset compensation),
       drum voices + samples (manifest-loaded, synth fallback), drum listener
-- [x] `src/data/` — types, lanes/kit/articulations, meter grid, resolvePattern, sheet file (export/import), presets (8 sample sheets),
+- [x] `src/data/` — types, lanes/kit/articulations, meter grid, resolvePattern, sheet file (export/import), presets (4 sample sheets),
       Dexie DB with `schemaVersion` + `migrateSheet()` + first-run seeding (+ demo localStorage import)
 - [x] `src/i18n/` — EN + VI strings (music terms stay English)
 - [x] Unit tests: migrate, DB seeding, sheet file round trip, resolvePattern/countLabel/meterGrid, clock scheduling, voice lead

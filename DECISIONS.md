@@ -58,7 +58,7 @@ editor writes one sheet 600 ms after the last edit.
 
 - **Language is not persisted**: the first visit follows the browser, the EN/VI switch changes it for the session.
   The hand-off only promises to remember the theme and the keycap switch.
-- **Eight sample sheets**, not seven: the demo ships eight (`SEED` in the demo) and all eight are kept.
+- **Sample sheets**: the demo ships eight; on 29 Nov 2026 the owner cut the defaults to four (see below).
 - The metronome's "Voice" sound was once called "stick" in older prefs; `normalizeAccentSound` maps it.
 - The `inert` attribute on the hidden page is set with an empty string (React 18 has no typing for it).
 
@@ -86,6 +86,12 @@ editor writes one sheet 600 ms after the last edit.
   instant: every scheduled source is tracked (`track` in `src/audio/context.ts`) and `cancelScheduled()` silences what
   has not sounded yet. Tempo changes while playing apply within ~0.5 s. `scripts/audio-lead.mjs … mouse,resize,tabs`
   reproduces the stress: no late hit after the change.
+- **Four default sheets** (Kit showcase – groove & fills, Funk groove & break, Rock – basic 8ths, Funk 16ths); the
+  other four demo samples were retired. A browser that already holds a retired sample keeps it only if the user edited
+  it (`RETIRED_SAMPLES` in `presets.ts` maps each id to the `updated` stamp it was seeded with; `loadSheets`
+  drops an untouched copy). "Restore sample sheets" restores the four.
+- **Drum kit**: the kit view starts 8 px in so the ride's hit halo is no longer clipped on the right; in a kit panel
+  narrower than 560 px the "Play freely…" hint moves under the panel head on its own line instead of being truncated.
 
 ## Code structure
 

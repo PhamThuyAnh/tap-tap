@@ -59,3 +59,15 @@ body {
     padding: var(--space-4);
   }
 }
+
+/* Drum kit panel: in a narrow panel the hint moves under the head, on its own line (see SheetEditor.kitPanel) */
+.tt-editor__kit .tt-editor__content {
+  flex-direction: column;
+}
+.tt-editor__kit .tt-kit__hint {
+  flex: none;
+  margin: -2px 0 2px;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}

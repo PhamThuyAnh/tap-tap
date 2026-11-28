@@ -84,7 +84,7 @@ test.describe('sheets', () => {
   }) => {
     await open(page);
     await page.click('[data-page="sheets"]');
-    await expect(page.locator('.tt-scard')).toHaveCount(8);
+    await expect(page.locator('.tt-scard')).toHaveCount(4);
     await page.getByRole('button', { name: 'New sheet' }).click();
     await expect(page.locator('.tt-editor')).toBeVisible();
     await expect(page.locator('.tt-editor__title')).toHaveValue('Untitled sheet');
@@ -134,19 +134,19 @@ test.describe('sheets', () => {
     await expect(page.locator('.tt-savetoast')).toBeVisible({ timeout: 3000 });
     await page.reload();
     await page.click('[data-page="sheets"]');
-    await expect(page.locator('.tt-scard')).toHaveCount(9);
+    await expect(page.locator('.tt-scard')).toHaveCount(5);
     await expect(page.locator('.tt-scard__link').first()).toHaveText('Untitled sheet');
   });
 
   test('export → import round trip adds a copy with a unique name', async ({ page }) => {
     await open(page);
     await page.click('[data-page="sheets"]');
-    const card = page.locator('.tt-scard').filter({ hasText: 'Bossa nova' });
+    const card = page.locator('.tt-scard').filter({ hasText: 'Funk 16ths' });
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       card.getByRole('button', { name: 'Export JSON' }).click(),
     ]);
-    expect(download.suggestedFilename()).toBe('Bossa nova.taptap.json');
+    expect(download.suggestedFilename()).toBe('Funk 16ths.taptap.json');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'taptap-e2e-'));
     const file = path.join(dir, download.suggestedFilename());
     await download.saveAs(file);
@@ -156,21 +156,21 @@ test.describe('sheets', () => {
       sheet: { title: string; id?: string };
     };
     expect(json.app).toBe('tap&tap');
-    expect(json.sheet.title).toBe('Bossa nova');
+    expect(json.sheet.title).toBe('Funk 16ths');
     expect(json.sheet.id).toBeUndefined();
 
     await page.locator('input[type=file]').setInputFiles(file);
     await expect(page.locator('.tt-toast--success')).toContainText('Sheet imported');
-    await expect(page.locator('.tt-scard')).toHaveCount(9);
-    await expect(page.locator('.tt-scard__link').first()).toHaveText('Bossa nova (1)');
+    await expect(page.locator('.tt-scard')).toHaveCount(5);
+    await expect(page.locator('.tt-scard__link').first()).toHaveText('Funk 16ths (1)');
     /* the copy has the same content */
-    await expect(page.locator('.tt-scard').first().locator('.tt-scard__meta')).toHaveText('120 BPM · 4/4 · 2 bars');
+    await expect(page.locator('.tt-scard').first().locator('.tt-scard__meta')).toHaveText('96 BPM · 4/4 · 2 bars');
     /* a wrong file type is refused with a message and nothing changes */
     const bad = path.join(dir, 'notes.json');
     fs.writeFileSync(bad, '{}');
     await page.locator('input[type=file]').setInputFiles(bad);
     await expect(page.locator('.tt-toast--danger')).toContainText('Only .taptap.json files');
-    await expect(page.locator('.tt-scard')).toHaveCount(9);
+    await expect(page.locator('.tt-scard')).toHaveCount(5);
   });
 });
 

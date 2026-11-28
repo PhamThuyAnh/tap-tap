@@ -56,12 +56,14 @@ function readLegacy(storage: Storage | null): { sheets: StoredSheet[] | null; se
 /**
  * Loads the library. On the very first run the sample sheets are seeded once (and their ids remembered). Later a
  * sample added in a newer version shows up for people who already have sheets, while one they deleted never comes back.
+ * A retired sample (`retired`: id → the `updated` stamp it was seeded with) is removed unless the user edited it.
  * Records written by an older schema are migrated on the way in and written back.
  */
 export async function loadSheets(
   samples: readonly Sheet[],
   d: TapTapDB = db,
   storage: Storage | null = null,
+  retired: Readonly<Record<string, string>> = {},
 ): Promise<Sheet[]> {
   return d.transaction('rw', d.sheets, d.meta, async () => {
     const dbRows = await d.sheets.orderBy('order').toArray();
@@ -79,6 +81,7 @@ export async function loadSheets(
       }
     }
     if (!Array.isArray(seeded)) seeded = FIRST_SEEDS.slice();
+    rows = rows.filter((r) => !(retired[r.id] && r.updated === retired[r.id]));
     const have = new Set(rows.map((r) => r.id));
     const add = samples.filter((s) => !seeded!.includes(s.id) && !have.has(s.id));
     if (add.length) {

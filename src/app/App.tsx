@@ -8,7 +8,7 @@ import { SheetEditor } from '@/components/SheetEditor/SheetEditor';
 import { SheetLibrary } from '@/components/SheetLibrary/SheetLibrary';
 import { ShortcutBar } from '@/components/ShortcutBar/ShortcutBar';
 import { loadSheets, saveSheet, saveSheets } from '@/data/db';
-import { SAMPLE_SHEETS } from '@/data/presets';
+import { RETIRED_SAMPLES, SAMPLE_SHEETS } from '@/data/presets';
 import { type EditorLayout, type EditorPanel, type Lang, type Page, type Sheet, type SheetData } from '@/data/types';
 import { detectLang, isTouch } from '@/lib/dom';
 import { t } from '@/i18n';
@@ -39,7 +39,12 @@ export function App() {
   /* the library: loaded once from IndexedDB (seeding the samples on first run), written back on every change */
   useEffect(() => {
     let alive = true;
-    loadSheets(SAMPLE_SHEETS, undefined, typeof localStorage !== 'undefined' ? localStorage : null).then(
+    loadSheets(
+      SAMPLE_SHEETS,
+      undefined,
+      typeof localStorage !== 'undefined' ? localStorage : null,
+      RETIRED_SAMPLES,
+    ).then(
       (list) => alive && setSheetsState(list),
       () => alive && setSheetsState([]),
     );
