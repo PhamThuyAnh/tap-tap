@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>tap&amp;tap</title>
+    <meta
+      name="description"
+      content="tap&tap — a metronome and drum sheet maker. Tap pads or click the kit and the staff writes itself; your sheets stay in this browser."
+    />
+    <meta name="application-name" content="tap&tap" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#fff7ee" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1a1310" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/tap-tap/favicon.svg" type="image/svg+xml" />
+    <script>
+      /* the remembered theme is applied before the first paint so the page never flashes the default colours */
+      (function () {
+        try {
+          var p = JSON.parse(localStorage.getItem('taptap.prefs.v1') || 'null');
+          var t = p && p.theme;
+          if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          document.documentElement.setAttribute('data-theme', t);
+        } catch (e) {
+          /* storage unavailable */
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

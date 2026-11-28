@@ -1,0 +1,65 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>tap&amp;tap</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700..800&family=Lexend:wght@400;500;600;700;800&family=Nunito+Sans:opsz,wght@6..12,400;6..12,500;6..12,600;6..12,700;6..12,800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  html, body { margin:0; height:100%; }
+  body { background:var(--bg); color:var(--ink); font-family:var(--font-sans); overflow:hidden; }
+  .cover { position:relative; width:960px; height:288px; overflow:hidden; }
+  .art { position:absolute; top:0; left:480px; width:480px; height:288px; overflow:hidden; }
+  .art svg { display:block; width:520px; height:288px; }
+  .terra { fill:var(--terracotta); }
+  .mist { fill:var(--mist); }
+  .apri { fill:var(--apricot); }
+  .deep { fill:var(--ink); }
+  .off { fill:var(--surface-sunken); }
+  .blk { rx:var(--radius-md); }
+  .pad { rx:var(--radius-xs); }
+  .words { position:absolute; left:var(--space-6); bottom:var(--space-6); max-width:440px; }
+  .name { margin:0; font-family:var(--font-display); font-size:104px; line-height:.92; font-weight:800; letter-spacing:-.03em; color:var(--ink); white-space:nowrap; }
+  .amp { color:var(--primary-text); }
+  .tag { margin:var(--space-2) 0 0 4px; font-size:14px; line-height:20px; color:var(--ink-muted); }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="art" aria-hidden="true">
+<svg viewBox="0 0 520 288" width="520" height="288">
+<!--
+  blocks      terracotta 136x216 bled off the top (the stick colour, largest) · mist 120x128 · apricot strip 272x48 · ink slab 216x240 bleeding off the right — about 40% of 960x288
+  arrangement a modular grid: two columns of blocks on the left, one tall ink slab on the right, all on space-4 gutters
+  pattern     tiles (geometric, modular, dense UI): a 4x4 step-sequencer of radius-xs pads cut into the ink slab, off pads in surface-sunken, seven lit in terracotta/apricot/mist — the pad grid is the product
+  scales      gutters space-4 (16) · pad 32 at a space-6+space-2 (40) pitch · block corners radius-md · pad corners radius-xs
+-->
+<rect class="terra blk" x="16" y="-16" width="136" height="216" rx="14"/>
+<rect class="mist blk" x="168" y="72" width="120" height="128" rx="14"/>
+<rect class="apri blk" x="16" y="216" width="272" height="48" rx="14"/>
+<rect class="deep blk" x="304" y="24" width="216" height="240" rx="14"/>
+<rect class="pad terra" x="316" y="68" width="32" height="32" rx="4"/>
+<rect class="pad off" x="356" y="68" width="32" height="32" rx="4"/>
+<rect class="pad apri" x="396" y="68" width="32" height="32" rx="4"/>
+<rect class="pad off" x="436" y="68" width="32" height="32" rx="4"/>
+<rect class="pad off" x="316" y="108" width="32" height="32" rx="4"/>
+<rect class="pad mist" x="356" y="108" width="32" height="32" rx="4"/>
+<rect class="pad off" x="396" y="108" width="32" height="32" rx="4"/>
+<rect class="pad mist" x="436" y="108" width="32" height="32" rx="4"/>
+<rect class="pad terra" x="316" y="148" width="32" height="32" rx="4"/>
+<rect class="pad off" x="356" y="148" width="32" height="32" rx="4"/>
+<rect class="pad apri" x="396" y="148" width="32" height="32" rx="4"/>
+<rect class="pad off" x="436" y="148" width="32" height="32" rx="4"/>
+<rect class="pad off" x="316" y="188" width="32" height="32" rx="4"/>
+<rect class="pad terra" x="356" y="188" width="32" height="32" rx="4"/>
+<rect class="pad off" x="396" y="188" width="32" height="32" rx="4"/>
+<rect class="pad off" x="436" y="188" width="32" height="32" rx="4"/>
+</svg>
+</div>
+<div class="words">
+<h1 class="name">tap<span class="amp">&amp;</span>tap</h1>
+<p class="tag">Tap the pads. The staff writes itself.</p>
+</div>
+</div>
+</body>
+</html>

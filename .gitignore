@@ -1,0 +1,28 @@
+# dependencies and build output
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# tests
+coverage/
+test-results/
+playwright-report/
+playwright/.cache/
+e2e/.screenshots/
+
+# licensed drum samples (SampleFocus standard licence: in-app use only, never offered for download)
+# extracted with `npm run sounds`; loaded in local dev, absent from the public build
+sounds-private/
+
+# the reference demo embeds the same licensed samples as base64, so it stays out of the public repo too
+tap-tap-design-handoff/design-handoff/reference/
+
+# editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*

@@ -1,0 +1,18 @@
+<!-- @dsCard group="Inputs" height=210 subtitle="Keycaps show the shortcut (hidden on touch screens)" -->
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SegmentedControl — tap&amp;tap</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700..800&family=Lexend:wght@400;500;600;700;800&family=Nunito+Sans:opsz,wght@6..12,400;6..12,500;6..12,600;6..12,700;6..12,800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<style>.pv{padding:24px;display:flex;flex-wrap:wrap;gap:16px;align-items:center}.pv-col{padding:24px;display:grid;gap:16px}.pv-cap{font:500 12px/16px var(--font-mono);color:var(--ink-muted);letter-spacing:.04em}</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var T = window.TapTap, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(h('div',{className:'pv-col'},
+ h(T.SegmentedControl,{label:'Time signature',defaultValue:'4/4',options:[['2/4','Q'],['3/4','W'],['4/4','E'],['6/8','R']].map(function(m){return {value:m[0],label:m[0],key:m[1]};})}),
+ h(T.SegmentedControl,{label:'Subdivision',defaultValue:1,disabled:true,options:[{value:1,label:'1/4'},{value:2,label:'1/8',key:'A'},{value:3,label:'1/8T',key:'S'},{value:4,label:'1/16',key:'D'}]}),
+ h('div',{className:'pv',style:{padding:0}},h(T.SegmentedControl,{size:'sm',label:'Công cụ',options:['Note','Accent','Ghost','Flam','Open hi-hat'].map(function(k){return {value:k,label:k};})}),h(T.SegmentedControl,{size:'sm',label:'Ngôn ngữ',options:[{value:'vi',label:'VI'},{value:'en',label:'EN'}]}))));
+</script>
+</body>
+</html>

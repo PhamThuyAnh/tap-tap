@@ -1,0 +1,19 @@
+<!-- @dsCard group="Notation" height=480 width=1400 subtitle="Live engraving · 2 bars per line · bar 3 repeats bar 2" -->
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>DrumStaff — tap&amp;tap</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700..800&family=Lexend:wght@400;500;600;700;800&family=Nunito+Sans:opsz,wght@6..12,400;6..12,500;6..12,600;6..12,700;6..12,800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<style>.pv{padding:24px;display:flex;flex-wrap:wrap;gap:16px;align-items:center}.pv-col{padding:24px;display:grid;gap:16px}.pv-cap{font:500 12px/16px var(--font-mono);color:var(--ink-muted);letter-spacing:.04em}</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var T = window.TapTap, h = React.createElement;
+var PAT = {crash:[0], hihat:[0,2,4,6,8,10,12,14,16,18,20,22,24,26,28,30], snare:[4,7,12,20,28], kick:[0,8,10,16,24,26], tom1:[], hhpedal:[]};
+var MARKS = {'snare:12':'accent','snare:7':'ghost','hihat:14':'open','snare:28':'flam'};
+
+var P3 = Object.assign({}, PAT, {hhpedal:[4,12,20,28]});
+ReactDOM.createRoot(document.getElementById('root')).render(h('div',{style:{padding:'24px'}},h(T.DrumStaff,{bars:3,barsPerLine:2,value:P3,marks:MARKS,repeats:[2],playhead:4,title:'Rock groove cơ bản'})));
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+node_modules
+dist
+coverage
+test-results
+playwright-report
+public
+sounds-private
+tap-tap-design-handoff
+src/styles/tokens.css
+src/styles/components.css
+package-lock.json

@@ -1,0 +1,21 @@
+<!-- @dsCard group="Navigation" height=760 width=1280 subtitle="The whole app: switch METRONOME / SHEETS and the page slides sideways" -->
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AppShell — tap&amp;tap</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700..800&family=Lexend:wght@400;500;600;700;800&family=Nunito+Sans:opsz,wght@6..12,400;6..12,500;6..12,600;6..12,700;6..12,800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<style>.pv{padding:24px;display:flex;flex-wrap:wrap;gap:16px;align-items:center}.pv-col{padding:24px;display:grid;gap:16px}.pv-cap{font:500 12px/16px var(--font-mono);color:var(--ink-muted);letter-spacing:.04em}html,body,#root{height:100%}</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var T = window.TapTap, h = React.createElement;
+var SHEETS=[{id:'a',title:'Rock groove cơ bản',bpm:100,meter:'4/4',bars:2,created:'2026-11-09T09:00:00Z',updated:'2026-11-09T14:14:00Z',pattern:{hihat:[0,2,4,6,8,10,12,14],snare:[4,12],kick:[0,8,10]}},
+ {id:'b',title:'Ballad 6/8 – verse',bpm:68,meter:'6/8',bars:4,created:'2026-11-05T09:00:00Z',updated:'2026-11-07T09:00:00Z',pattern:{hihat:[0,2,4,6,8,10],snare:[6],kick:[0,10]}},
+ {id:'c',title:'Funk 16th hi-hat',bpm:96,meter:'4/4',bars:1,created:'2026-11-02T09:00:00Z',updated:'2026-11-02T09:00:00Z',pattern:{hihat:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],snare:[4,7,12],kick:[0,3,10]}}];
+function App(){return h(T.AppShell,{defaultLang:'vi',height:'720px',onShortcutsClick:function(){},
+  metronome:function(lang){return h('div',{style:{display:'grid',gap:'24px',justifyItems:'center'}},h(T.Metronome,{lang:lang}),h(T.ShortcutBar,{lang:lang,style:{borderRadius:'14px'}}));},
+  sheets:function(lang){return h(T.SheetLibrary,{lang:lang,defaultSheets:SHEETS});}});}
+ReactDOM.createRoot(document.getElementById('root')).render(h(App));
+</script>
+</body>
+</html>

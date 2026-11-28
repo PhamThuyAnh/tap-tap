@@ -1,0 +1,34 @@
+{
+ "v": 3,
+ "layout": "files",
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-10-29T18:52:36Z"
+ },
+ "title": "tap&tap",
+ "namespace": "TapTap",
+ "libraries": [
+  {
+   "name": "react",
+   "version": "18"
+  },
+  {
+   "name": "react-dom",
+   "version": "18"
+  }
+ ],
+ "sections": {},
+ "groups": [],
+ "assetGroups": {},
+ "blobs": {},
+ "docs": {
+  "readme": "project/README.md",
+  "sections": []
+ },
+ "lastChange": {
+  "by": "Asher",
+  "at": "2026-11-12T18:20:00Z",
+  "via": "Claude (chat)",
+  "note": "Record/Stop on the drum kit (key R, real-time quantised, one undo per take); Restore sample sheets; quieter hi-hats"
+ }
+}
