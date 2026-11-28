@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { cx } from '@/lib/cx';
-import { reducedMotion } from '@/lib/dom';
 import { toBody } from '@/lib/portal';
 import { useControlled } from '@/hooks/useControlled';
 import { exportSheet, newId, sheetFromJson } from '@/data/sheetFile';
@@ -60,109 +59,6 @@ export function SheetLibrary(props: SheetLibraryProps) {
   }
   useEffect(() => () => clearTimeout(toastT.current), []);
   const [view, setView] = useControlled<LibraryView>(props.view, props.defaultView || 'grid', props.onViewChange);
-  /* Metronome → Sheets: the metronome panel breaks into as many tiles as there are cards (laid out in the cards' own rows and
-     columns), and each tile flies to its card, springs up a little past it and settles; then the real cards take over. */
-  const listRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const morph = (ev: Event): void => {
-      if ((ev as CustomEvent<string>).detail !== 'sheets') return;
-      const list = listRef.current;
-      if (!list || reducedMotion()) return;
-      const src = document.querySelector<HTMLElement>('#tt-page-metronome .tt-metro');
-      if (!src || !src.animate) return;
-      const sr = src.getBoundingClientRect();
-      if (!sr.width) return;
-      const page = list.closest('.tt-app__page');
-      const app = list.closest('.tt-app') || document.body;
-      const shift = page
-        ? page.getBoundingClientRect().left - app.getBoundingClientRect().left
-        : 0; /* the page is still sliding in */
-      const cards = Array.from(list.children)
-        .filter((el) => {
-          const r = el.getBoundingClientRect();
-          return r.bottom > 0 && r.top < window.innerHeight;
-        })
-        .slice(0, 16);
-      if (!cards.length) return;
-      const rects = cards.map((el) => {
-        const r = el.getBoundingClientRect();
-        return { x: r.left - shift, y: r.top, w: r.width, h: r.height };
-      });
-      /* the cards' grid: columns = cards sharing the first row's top */
-      const cols = rects.filter((r) => Math.abs(r.y - rects[0]!.y) < 4).length || 1;
-      const rows = Math.ceil(rects.length / cols);
-      const gap = 3;
-      const tw = (sr.width - gap * (cols - 1)) / cols;
-      const th = (sr.height - gap * (rows - 1)) / rows;
-      const cs = getComputedStyle(src);
-      const layer = document.createElement('div');
-      layer.className = 'tt-morph';
-      document.body.appendChild(layer);
-      list.classList.add('is-morphing');
-      let done = 0;
-      const total = rects.length;
-      rects.forEach((r, i) => {
-        const col = i % cols;
-        const row = Math.floor(i / cols);
-        const x0 = sr.left + col * (tw + gap);
-        const y0 = sr.top + row * (th + gap);
-        const tile = document.createElement('div');
-        tile.className = 'tt-morph__tile';
-        tile.style.left = r.x + 'px';
-        tile.style.top = r.y + 'px';
-        tile.style.width = r.w + 'px';
-        tile.style.height = r.h + 'px';
-        layer.appendChild(tile);
-        const sx = tw / r.w;
-        const sy = th / r.h;
-        const dx = x0 - r.x;
-        const dy = y0 - r.y;
-        const a = tile.animate(
-          [
-            {
-              transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + sx + ',' + sy + ')',
-              borderRadius: '4px',
-              opacity: 1,
-              offset: 0,
-            },
-            {
-              transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + sx * 0.94 + ',' + sy * 0.94 + ')',
-              borderRadius: '10px',
-              opacity: 1,
-              offset: 0.14,
-            },
-            { transform: 'translate(0px,-26px) scale(1.06,1.06)', borderRadius: '16px', opacity: 1, offset: 0.66 },
-            { transform: 'translate(0px,6px) scale(0.985,0.985)', offset: 0.84 },
-            { transform: 'translate(0px,-2px) scale(1.004,1.004)', offset: 0.93 },
-            { transform: 'none', borderRadius: '16px', opacity: 1, offset: 1 },
-          ],
-          { duration: 760, delay: 60 + i * 42, easing: 'cubic-bezier(.33,0,.2,1)', fill: 'both' },
-        );
-        a.onfinish = () => {
-          if (++done < total) return;
-          list.classList.remove('is-morphing');
-          const fade = layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
-          fade.onfinish = () => layer.remove();
-        };
-      });
-      /* a cracked-up copy of the panel's look: the tiles take its colours */
-      layer.style.setProperty(
-        '--morph-bg',
-        cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ? cs.backgroundColor : '',
-      );
-      setTimeout(
-        () => {
-          if (layer.parentNode) {
-            list.classList.remove('is-morphing');
-            layer.remove();
-          }
-        },
-        60 + total * 42 + 1500,
-      );
-    };
-    window.addEventListener('tt:page', morph);
-    return () => window.removeEventListener('tt:page', morph);
-  }, []);
   /* an imported sheet never takes an existing name: "Groove" → "Groove (1)" → "Groove (2)" … */
   function uniqueTitle(title: string): string {
     const names = new Set(sheets.map((x) => x.title));
@@ -263,7 +159,7 @@ export function SheetLibrary(props: SheetLibraryProps) {
         }
       />
       {sheets.length ? (
-        <div ref={listRef} className={cx('tt-lib__list', view === 'grid' && 'is-grid')}>
+        <div className={cx('tt-lib__list', view === 'grid' && 'is-grid')}>
           {sheets.map((s) => (
             <SheetCard
               key={s.id}

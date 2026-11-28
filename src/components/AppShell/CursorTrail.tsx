@@ -157,8 +157,9 @@ function buildScore(w: number, h: number, dpr: number, color: string, haveFont: 
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const S = 9;
+  const S = 7.5; /* staff line spacing: a little smaller than the demo's 9 */
   const FS = S * 4;
+  const K = S / 9; /* scales the hand-drawn fallback glyphs with the staff */
   const sys = S * 4 + 70;
   let row = 0;
   const NOTES = [2, 3, 3, 3, 4, 4, 5, 1];
@@ -174,7 +175,7 @@ function buildScore(w: number, h: number, dpr: number, color: string, haveFont: 
     } else {
       c.save();
       c.translate(x, y);
-      c.scale(1.4 * (scale || 1), 1.4 * (scale || 1));
+      c.scale(1.4 * K * (scale || 1), 1.4 * K * (scale || 1));
       drawNote(c, k % NOTE_KINDS);
       c.restore();
     }
@@ -267,7 +268,7 @@ export function CursorTrail() {
     if (!ctx) return;
     const canvas: HTMLCanvasElement = cv;
     const R = 60;
-    const TRAIL = 1600;
+    const TRAIL = 900; /* the trail fades faster than the demo's 1.6 s */
     const PEAK = 0.85;
     let lastSpot: Spot | null = null;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -456,7 +457,7 @@ export function CursorTrail() {
          (about 0.15 s without moving) or leaves, it fades away over roughly half a second */
       if (curA < 0.004 && !(cur && cur.inside && now - lastMove < 150)) pos = null;
       const target = cur && cur.inside && now - lastMove < 150 ? 1 : 0;
-      curA += (target - curA) * Math.min(1, dt / (target ? 120 : 260));
+      curA += (target - curA) * Math.min(1, dt / (target ? 60 : 180));
       spots = spots.filter((s) => now - s.t < TRAIL);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalCompositeOperation = 'source-over';
@@ -469,7 +470,7 @@ export function CursorTrail() {
       });
       if (cur) {
         if (!pos) pos = { x: cur.x, y: cur.y };
-        const k = Math.min(1, dt / 70);
+        const k = Math.min(1, dt / 40);
         pos.x += (cur.x - pos.x) * k;
         pos.y += (cur.y - pos.y) * k;
       }
@@ -489,7 +490,7 @@ export function CursorTrail() {
       const inside = x >= 0 && y >= 0 && x <= r.width && y <= r.height;
       const now = performance.now();
       /* a trail of soft lights along the path, spaced ~0.65 radius apart so neighbours only overlap at their faint rims:
-         a long stroke leaves a smooth band that fades out over ~1.6 s, never a solid streak */
+         a long stroke leaves a smooth band that fades out over ~0.9 s, never a solid streak */
       if (inside && (!lastSpot || Math.hypot(x - lastSpot.x, y - lastSpot.y) > R * 0.65)) {
         lastSpot = { x, y, t: now, ink: inkAt(x, y) };
         spots.push(lastSpot);

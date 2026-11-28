@@ -62,6 +62,14 @@ editor writes one sheet 600 ms after the last edit.
 - The metronome's "Voice" sound was once called "stick" in older prefs; `normalizeAccentSound` maps it.
 - The `inert` attribute on the hidden page is set with an empty string (React 18 has no typing for it).
 
+## Changes requested after the port (29 Nov 2026)
+
+- **No tile morph from Metronome to Sheets.** The demo breaks the metronome panel into tiles that fly to the cards;
+  the owner asked for the grid to appear directly, so the `tt:page` listener in `SheetLibrary` was removed (the
+  page slide stays; the morph CSS in `components.css` is unused but kept verbatim).
+- **Faster, smaller hidden score** (`CursorTrail`): the trail fades in 0.9 s instead of 1.6 s and the spotlight
+  follows the pointer sooner; the staff spacing is 7.5 px instead of 9 (glyphs scale with it).
+
 ## Code structure
 
 - `src/audio/` splits the bundle's audio into context + warm-up, clock, click sets, voice counts (URL-loaded with
