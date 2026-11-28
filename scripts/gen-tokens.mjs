@@ -41,4 +41,6 @@ lines.push(`@media (prefers-color-scheme: dark){:root:not([data-theme]){${block(
 for (const id of themes) if (id !== 'light') lines.push(`:root[data-theme="${id}"]{${block(id, false)}}`);
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, lines.join('\n') + '\n');
-console.log(`tokens.css: ${themes.length} themes, ${t.color.tokens.length} colour tokens → ${path.relative(ROOT, OUT)}`);
+console.log(
+  `tokens.css: ${themes.length} themes, ${t.color.tokens.length} colour tokens → ${path.relative(ROOT, OUT)}`,
+);
