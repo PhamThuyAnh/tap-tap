@@ -1,0 +1,72 @@
+# Publishing tap&tap to GitHub Pages
+
+Everything is prepared; nothing has been pushed or deployed yet. The steps below publish the app at
+**https://phamthuyanh.github.io/tap-tap/**.
+
+## 0. Check the local state
+
+```bash
+git status                 # clean, on main
+git log --oneline | head   # the local commits
+npm run check              # lint + typecheck + unit tests
+npm run build && npm run preview   # serves dist/ under http://localhost:4173/tap-tap/
+```
+
+## 1. Push `main`
+
+```bash
+git push -u origin main
+```
+
+## 2. Enable GitHub Pages with the "GitHub Actions" source
+
+Either with the GitHub CLI:
+
+```bash
+gh api -X POST repos/PhamThuyAnh/tap-tap/pages -f build_type=workflow
+```
+
+or in the browser: repository **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+## 3. Run the workflow once by hand
+
+The workflow `.github/workflows/pages.yml` is `workflow_dispatch` only, so the first deploy is manual:
+
+```bash
+gh workflow run "Deploy to GitHub Pages" --ref main
+gh run watch
+```
+
+or **Actions → Deploy to GitHub Pages → Run workflow** (branch `main`).
+
+It installs, lints, typechecks, runs the unit tests, builds with `base: '/tap-tap/'`, uploads `dist/` as the Pages
+artifact and deploys it.
+
+## 4. Switch the trigger to every push on `main` (optional)
+
+Replace the `on:` block at the top of `.github/workflows/pages.yml` with:
+
+```yaml
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+```
+
+Commit and push; from then on every push to `main` deploys.
+
+## 5. Expected result
+
+- URL: https://phamthuyanh.github.io/tap-tap/
+- The public build has **no recorded drum samples** (they are licensed for in-app use and stay out of the repo, see
+  `DECISIONS.md`); the kit plays its synthesised voices. The spoken counts (Piper TTS) are included.
+- The GitHub and Report a bug links in the footer point at this repository.
+
+## Notes
+
+- `vite.config.ts` sets `base: '/tap-tap/'`; the Pages site is served from that path. If the repository is ever
+  renamed, change `base` and the URLs in `package.json`, `README.md` and `src/app/App.tsx` (`GITHUB_REPO`).
+- The e2e suite (`npm run e2e`) is not part of the Pages workflow (it needs a browser download); run it locally
+  before publishing.
+- `npm run sounds` re-extracts the samples from the design hand-off into the git-ignored `sounds-private/`; they are
+  served in dev and copied into a **local** build only.

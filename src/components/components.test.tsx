@@ -1,0 +1,220 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { Button } from './Button/Button';
+import { Dialog } from './Dialog/Dialog';
+import { DrumPadGrid } from './DrumPadGrid/DrumPadGrid';
+import { Metronome } from './Metronome/Metronome';
+import { SegmentedControl } from './SegmentedControl/SegmentedControl';
+import { AppFooter } from './AppFooter/AppFooter';
+import { type DrumMarks, type DrumPattern } from '@/data/types';
+
+describe('Button', () => {
+  it('renders a rounded-rectangle button with icon and label, never submitting by default', () => {
+    render(
+      <Button variant="primary" icon="plus">
+        New sheet
+      </Button>,
+    );
+    const b = screen.getByRole('button', { name: 'New sheet' });
+    expect(b).toHaveAttribute('type', 'button');
+    expect(b.className).toContain('tt-btn--primary');
+    expect(b.querySelector('svg.tt-icon')).not.toBeNull();
+  });
+  it('renders as a link when given an href', () => {
+    render(<Button href="https://example.com">Go</Button>);
+    expect(screen.getByRole('link', { name: 'Go' })).toHaveAttribute('href', 'https://example.com');
+  });
+});
+
+describe('SegmentedControl', () => {
+  it('is a radio group; arrow keys move the selection and focus', async () => {
+    const onChange = vi.fn();
+    render(
+      <SegmentedControl<string>
+        label="Time signature"
+        defaultValue="4/4"
+        onChange={onChange}
+        options={[
+          { value: '2/4', label: '2/4', key: 'Q' },
+          { value: '3/4', label: '3/4', key: 'W' },
+          { value: '4/4', label: '4/4', key: 'E' },
+        ]}
+      />,
+    );
+    const group = screen.getByRole('radiogroup', { name: 'Time signature' });
+    const radios = within(group).getAllByRole('radio');
+    expect(radios[2]).toHaveAttribute('aria-checked', 'true');
+    expect(radios[2]).toHaveAttribute('tabindex', '0');
+    expect(radios[0]).toHaveAttribute('tabindex', '-1');
+    radios[2]!.focus();
+    fireEvent.keyDown(group, { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenLastCalledWith('2/4');
+    expect(radios[0]).toHaveAttribute('aria-checked', 'true');
+    expect(document.activeElement).toBe(radios[0]);
+    await userEvent.click(radios[1]!);
+    expect(onChange).toHaveBeenLastCalledWith('3/4');
+    expect(within(group).getAllByText('Q')[0]!.tagName).toBe('KBD');
+  });
+  it('hides keycaps when asked', () => {
+    render(<SegmentedControl<string> label="x" showKeys={false} options={[{ value: 'a', label: 'A', key: 'A' }]} />);
+    expect(screen.queryByText('A', { selector: 'kbd' })).toBeNull();
+  });
+});
+
+describe('Dialog', () => {
+  it('renders into body, focuses the first control, cancels on Esc and on the scrim', async () => {
+    const onCancel = vi.fn();
+    const onConfirm = vi.fn();
+    render(
+      <Dialog
+        open
+        title="Delete “Rock”?"
+        tone="danger"
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        onCancel={onCancel}
+        onConfirm={onConfirm}
+      >
+        <p>Body</p>
+      </Dialog>,
+    );
+    const dlg = screen.getByRole('alertdialog', { name: 'Delete “Rock”?' });
+    expect(dlg.closest('body')).toBe(document.body);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    fireEvent.click(document.querySelector('.tt-dialog__scrim')!);
+    expect(onCancel).toHaveBeenCalledTimes(2);
+  });
+  it('renders nothing when closed', () => {
+    render(<Dialog open={false} title="x" />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('DrumPadGrid', () => {
+  it('toggles notes, keeps steps sorted and drops a mark with its note', async () => {
+    const onEdit = vi.fn<(p: DrumPattern, m: DrumMarks) => void>();
+    render(
+      <DrumPadGrid
+        value={{ kick: [8] }}
+        marks={{ 'kick:8': 'accent' }}
+        onEdit={onEdit}
+        bars={1}
+        beatsPerBar={4}
+        stepsPerBeat={4}
+        lanes={[{ id: 'kick', label: 'Kick', tone: 'kick', pos: 7, head: 'n', key: 'B', foot: true }]}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Kick, beat 3, accent' })).toHaveTextContent('>');
+    await userEvent.click(screen.getByRole('button', { name: 'Kick, beat 1' }));
+    expect(onEdit).toHaveBeenLastCalledWith({ kick: [0, 8] }, { 'kick:8': 'accent' });
+    await userEvent.click(screen.getByRole('button', { name: 'Kick, beat 3, accent' }));
+    expect(onEdit).toHaveBeenLastCalledWith({ kick: [] }, {});
+  });
+  it('labels pads with lane, count and bar, and disables pads in a repeated bar', () => {
+    render(
+      <DrumPadGrid
+        value={{}}
+        bars={2}
+        repeats={[1]}
+        lanes={[{ id: 'snare', label: 'Snare', tone: 'snare', pos: 3, head: 'n' }]}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Snare, 2 e, bar 1' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Snare, beat 1, bar 2' })).toBeDisabled();
+    expect(screen.getAllByText('%')).toHaveLength(1);
+  });
+  it('opens the note menu from the keyboard (Shift+F10) at the pad', () => {
+    const onContext = vi.fn();
+    render(
+      <DrumPadGrid
+        value={{}}
+        onContext={onContext}
+        lanes={[{ id: 'snare', label: 'Snare', tone: 'snare', pos: 3, head: 'n' }]}
+      />,
+    );
+    const pad = screen.getByRole('button', { name: 'Snare, beat 2' });
+    fireEvent.keyDown(pad, { key: 'F10', shiftKey: true });
+    expect(onContext).toHaveBeenCalledWith('snare', 4, expect.any(Number), expect.any(Number));
+  });
+});
+
+describe('Metronome', () => {
+  it('answers the keyboard: Space toggles play, Q W E R set the meter, A S D F the subdivision, ← → the sound', () => {
+    const onPlaying = vi.fn();
+    const onMeter = vi.fn();
+    const onSub = vi.fn();
+    const onAcc = vi.fn();
+    render(
+      <Metronome
+        mute
+        onPlayingChange={onPlaying}
+        onMeterChange={onMeter}
+        onSubdivisionChange={onSub}
+        onAccentSoundChange={onAcc}
+      />,
+    );
+    fireEvent.keyDown(window, { code: 'KeyR' });
+    expect(onMeter).toHaveBeenLastCalledWith('6/8');
+    expect(screen.getAllByText(/^[1-6]$/, { selector: '.tt-beat' })).toHaveLength(6);
+    fireEvent.keyDown(window, { code: 'KeyS' });
+    expect(onSub).not.toHaveBeenCalled(); // subdivision is off in 6/8
+    fireEvent.keyDown(window, { code: 'KeyE' });
+    fireEvent.keyDown(window, { code: 'KeyS' });
+    expect(onSub).toHaveBeenLastCalledWith(2);
+    fireEvent.keyDown(window, { code: 'ArrowRight' });
+    expect(onAcc).toHaveBeenLastCalledWith('wood');
+    fireEvent.keyDown(window, { code: 'ArrowLeft' });
+    fireEvent.keyDown(window, { code: 'ArrowLeft' });
+    expect(onAcc).toHaveBeenLastCalledWith('voice');
+    fireEvent.keyDown(window, { code: 'Space' });
+    expect(onPlaying).toHaveBeenLastCalledWith(true);
+    /* while playing the beat strip keeps the active bar's count until the bar line */
+    fireEvent.keyDown(window, { code: 'KeyR' });
+    expect(screen.getAllByText(/^[1-6]$/, { selector: '.tt-beat' })).toHaveLength(4);
+    fireEvent.keyDown(window, { code: 'Space' });
+    expect(onPlaying).toHaveBeenLastCalledWith(false);
+  });
+  it('ignores shortcuts while typing in a text field and clamps a typed tempo', async () => {
+    const onBpm = vi.fn();
+    render(<Metronome mute onBpmChange={onBpm} />);
+    await userEvent.click(screen.getByRole('button', { name: /120 BPM/ }));
+    const input = screen.getByRole('textbox');
+    fireEvent.keyDown(input, { code: 'KeyR', key: 'r' });
+    expect(screen.getAllByText(/^[1-4]$/, { selector: '.tt-beat' })).toHaveLength(4);
+    fireEvent.change(input, { target: { value: '999' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onBpm).toHaveBeenLastCalledWith(250);
+  });
+  it('shows the subdivision reason as a tooltip in 6/8 and keeps the layout', () => {
+    render(<Metronome mute defaultMeter="6/8" />);
+    const rows = document.querySelectorAll('.tt-metro__row');
+    expect(rows).toHaveLength(3);
+    expect(rows[1]).toHaveAttribute('data-tip', expect.stringContaining('6/8'));
+    expect(rows[1]!.querySelector('.tt-seg')).toHaveClass('is-disabled');
+  });
+});
+
+describe('AppFooter', () => {
+  it('adds the Report a bug link from the repo URL and carries no LinkedIn', () => {
+    render(
+      <AppFooter
+        author="Asher Phạm"
+        year={2026}
+        version="v0.1.0"
+        links={[{ icon: 'branch', label: 'GitHub', href: 'https://github.com/PhamThuyAnh/tap-tap' }]}
+        repoUrl="https://github.com/PhamThuyAnh/tap-tap"
+      />,
+    );
+    expect(screen.getByRole('link', { name: 'Report a bug' })).toHaveAttribute(
+      'href',
+      'https://github.com/PhamThuyAnh/tap-tap/issues',
+    );
+    expect(screen.queryByText(/linkedin/i)).toBeNull();
+    expect(screen.getByText('Asher Phạm')).toBeInTheDocument();
+  });
+});

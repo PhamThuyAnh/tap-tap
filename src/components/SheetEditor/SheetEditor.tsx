@@ -226,15 +226,13 @@ export function SheetEditor(props: SheetEditorProps) {
   };
   /* report every change (edits, undo, redo) after render so the app can save it;
      onSave(doc) is called 600ms after the last edit; when it resolves a small toast says the sheet is saved */
-  const firstDoc = useRef(true);
+  /* the document the editor opened with: the first render (and StrictMode's replayed effects) never count as an edit */
+  const firstDoc = useRef(init);
   const [save, setSave] = useState<'saved' | 'saving' | 'error'>('saved');
   const saveT = useRef<ReturnType<typeof setTimeout>>();
   const [sToast, setSToast] = useState<{ ok: boolean; n: number } | null>(null);
   useEffect(() => {
-    if (firstDoc.current) {
-      firstDoc.current = false;
-      return;
-    }
+    if (doc === firstDoc.current) return;
     props.onChange?.(doc);
     if (!props.onSave) return;
     setSave('saving');
