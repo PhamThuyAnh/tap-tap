@@ -514,13 +514,17 @@ export function CursorTrail() {
         kick();
       }
     };
-    const ro =
-      typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(() => {
-            size();
-            kick();
-          })
-        : null;
+    /* the score is rebuilt once the size settles (a browser pane opening resizes the window many times a second; the
+       rebuild is costly and must not stall the audio scheduler) */
+    let sizeT: ReturnType<typeof setTimeout> | undefined;
+    const sizeSoon = (): void => {
+      clearTimeout(sizeT);
+      sizeT = setTimeout(() => {
+        size();
+        kick();
+      }, 200);
+    };
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sizeSoon) : null;
     if (ro) ro.observe(cv);
     window.addEventListener('pointermove', onMove, { passive: true });
     const onOut = (e: MouseEvent): void => {
@@ -529,13 +533,14 @@ export function CursorTrail() {
     window.addEventListener('mouseout', onOut);
     window.addEventListener('blur', onLeave);
     document.addEventListener('visibilitychange', onHide);
-    window.addEventListener('resize', size);
+    window.addEventListener('resize', sizeSoon);
     return () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('mouseout', onOut);
       window.removeEventListener('blur', onLeave);
       document.removeEventListener('visibilitychange', onHide);
-      window.removeEventListener('resize', size);
+      window.removeEventListener('resize', sizeSoon);
+      clearTimeout(sizeT);
       if (ro) ro.disconnect();
       if (raf) cancelAnimationFrame(raf);
     };

@@ -1,4 +1,4 @@
-import { AUDIO, audioCtx, onAudioWarm } from './context';
+import { AUDIO, audioCtx, onAudioWarm, track } from './context';
 
 /* Drum voices, synthesised with Web Audio so every piece has its own sound:
    kick (pitch-dropping sine + beater click), snare (two-tone body + band noise), three toms tuned high / mid / low,
@@ -90,6 +90,7 @@ function dNoise(ctx: AudioContext, t: number, out: AudioNode, o: NoiseOpt): void
   g.connect(out);
   src.start(t, Math.random() * 1.5);
   src.stop(t + (o.a || 0.001) + o.d + 0.05);
+  track(src, t);
 }
 interface ToneOpt {
   type?: OscillatorType;
@@ -110,6 +111,7 @@ function dTone(ctx: AudioContext, t: number, out: AudioNode, o: ToneOpt): void {
   g.connect(out);
   osc.start(t);
   osc.stop(t + (o.a || 0.002) + o.d + 0.05);
+  track(osc, t);
 }
 interface MetalOpt {
   base: number;
@@ -131,6 +133,7 @@ function dMetal(ctx: AudioContext, t: number, out: AudioNode, o: MetalOpt): void
     osc.connect(sum);
     osc.start(t);
     osc.stop(t + o.d + 0.08);
+    track(osc, t);
   });
   const bp = ctx.createBiquadFilter();
   bp.type = 'bandpass';
@@ -310,6 +313,7 @@ function playSample(ctx: AudioContext, out: AudioNode, voice: DrumVoiceId, t: nu
   s.connect(g);
   g.connect(out);
   s.start(t);
+  track(s, t);
   if (voice === 'hihatOpen') SAMPLES.open = { s, g };
   return true;
 }

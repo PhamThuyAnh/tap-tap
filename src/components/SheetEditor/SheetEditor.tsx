@@ -285,7 +285,8 @@ export function SheetEditor(props: SheetEditorProps) {
     let stopped = false;
     let stop: (() => void) | null = null;
     const uiT: ReturnType<typeof setTimeout>[] = [];
-    function onStep(_n: number, when: number): void {
+    function onStep(_n: number, when: number, skipped: number): void {
+      step += skipped; /* steps the clock dropped after a stall: stay on the grid */
       const d = docRef.current;
       const gg = meterGrid(d.meter);
       const pb = gg.beats * gg.spb;

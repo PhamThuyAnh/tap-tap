@@ -1,4 +1,4 @@
-import { audioCtx } from './context';
+import { audioCtx, track } from './context';
 
 export interface ToneSpec {
   type?: OscillatorType;
@@ -37,6 +37,7 @@ export function tone(spec: ToneSpec | ToneSpec[], vol: number, at?: number): voi
       f.connect(g);
       src.start(t);
       src.stop(t + spec.d + 0.02);
+      track(src, t);
     } else {
       const o = ctx.createOscillator();
       o.type = spec.type || 'sine';
@@ -45,6 +46,7 @@ export function tone(spec: ToneSpec | ToneSpec[], vol: number, at?: number): voi
       o.connect(g);
       o.start(t);
       o.stop(t + spec.d + 0.02);
+      track(o, t);
     }
   } catch {
     /* audio unavailable */

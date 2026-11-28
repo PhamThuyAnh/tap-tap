@@ -70,6 +70,23 @@ editor writes one sheet 600 ms after the last edit.
 - **Faster, smaller hidden score** (`CursorTrail`): the trail fades in 0.9 s instead of 1.6 s and the spotlight
   follows the pointer sooner; the staff spacing is 7.5 px instead of 9 (glyphs scale with it).
 
+- **Playback timing made robust** (reported: notes smearing together / off the beat while a sheet plays). Measured with
+  `scripts/audio-lead.mjs`: in the development build, with the mouse moving over the editor, hits were scheduled up to
+  214 ms _late_ (the 120 ms look-ahead was eaten by 100–240 ms re-renders of the whole editor on every 1/16 step), and
+  late hits all sound at once. Three fixes: the clock schedules 200 ms ahead; a step that is still late (a stall longer
+  than the look-ahead) is dropped and the handlers skip it, so the grid stays on time instead of bunching; and the
+  staff lines (`StaffLine`) and pad rows (`PadRow`) are memoised so a playhead move redraws only the line and the
+  row it touches. After: no late hits, longest task 62 ms (dev build). Unit test: `clock.test.ts` "drops the steps
+  missed during a main-thread stall".
+- **Playback rides out browser-chrome interactions** (reported: opening the vertical tabs pane or switching tabs made
+  a playing sheet stutter or drift). A side pane resizes the window many times a second; every resize re-measured the
+  editor and rebuilt the hidden score canvas, stalling the main thread for 200–240 ms — longer than the 200 ms look-ahead.
+  Now the clock schedules **500 ms** ahead (1.6 s while hidden); a step less than half a step late still sounds at once,
+  later ones are dropped (grid kept); the score canvas is rebuilt only once the size settles (200 ms). Stop stays
+  instant: every scheduled source is tracked (`track` in `src/audio/context.ts`) and `cancelScheduled()` silences what
+  has not sounded yet. Tempo changes while playing apply within ~0.5 s. `scripts/audio-lead.mjs … mouse,resize,tabs`
+  reproduces the stress: no late hit after the change.
+
 ## Code structure
 
 - `src/audio/` splits the bundle's audio into context + warm-up, clock, click sets, voice counts (URL-loaded with

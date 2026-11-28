@@ -135,11 +135,12 @@ export function Metronome(props: MetronomeProps) {
     const uiT: ReturnType<typeof setTimeout>[] = [];
     setBarN(0);
     active.current = { ...want.current };
-    function onStep(_n: number, when: number): void {
+    function onStep(_n: number, when: number, skipped: number): void {
+      tick += skipped; /* steps the clock dropped after a stall: stay on the grid */
       let a = active.current as Want;
-      if (tick > 0 && tick % (a.beats * a.sub) === 0) {
+      if (tick >= a.beats * a.sub) {
+        tick %= a.beats * a.sub;
         active.current = a = { ...want.current };
-        tick = 0;
         uiT.push(
           atAudioTime(when, () => {
             if (!stopped) setPending(false);

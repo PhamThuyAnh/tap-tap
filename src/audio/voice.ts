@@ -1,4 +1,4 @@
-import { AUDIO, onAudioWarm } from './context';
+import { AUDIO, onAudioWarm, track } from './context';
 
 /* Voice: every bar is counted aloud, with the click still sounding underneath. Beat 1 is an emphatic "ONE!", the other
    numbers are calm; the count follows the subdivision: 1/4 "one two three four", 1/8 "one and two and …", 1/8T "one trip
@@ -96,5 +96,6 @@ export function playVoice(n: VoiceWord, when: number, vol: number, maxSec: numbe
   g.connect(ctx.destination);
   s.start(t);
   s.stop(end + 0.02);
+  track(s, t0);
   return true;
 }

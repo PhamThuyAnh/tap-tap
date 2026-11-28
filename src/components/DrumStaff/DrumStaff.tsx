@@ -1,4 +1,5 @@
 import {
+  memo,
   useRef,
   useState,
   type PointerEvent as RPointerEvent,
@@ -43,8 +44,35 @@ interface LineProps {
   label: string;
 }
 
-/* One system (line) of simplified percussion engraving. */
-function StaffLine(p: LineProps): ReactNode {
+/* One system (line) of simplified percussion engraving. Memoised: while a sheet plays the playhead moves 4–16 times a
+   second and only the line it is on (and the one it left) must be drawn again, not every line of the sheet. */
+const StaffLine = memo(StaffLineImpl, sameLine);
+function sameArr(a: readonly number[], b: readonly number[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+function samePattern(a: DrumPattern, b: DrumPattern): boolean {
+  const ka = Object.keys(a);
+  if (ka.length !== Object.keys(b).length) return false;
+  return ka.every((k) => !!b[k] && sameArr(a[k]!, b[k]!));
+}
+function sameMarks(a: DrumMarks, b: DrumMarks): boolean {
+  const ka = Object.keys(a);
+  if (ka.length !== Object.keys(b).length) return false;
+  return ka.every((k) => a[k] === b[k]);
+}
+function sameLine(a: LineProps, b: LineProps): boolean {
+  for (const k of Object.keys(a) as (keyof LineProps)[]) {
+    if (k === 'value' || k === 'marks' || k === 'repeats' || k === 'ghost') continue;
+    if (a[k] !== b[k]) return false;
+  }
+  if (!!a.ghost !== !!b.ghost) return false;
+  if (a.ghost && b.ghost && (a.ghost.step !== b.ghost.step || a.ghost.lane.id !== b.ghost.lane.id)) return false;
+  return sameArr(a.repeats, b.repeats) && samePattern(a.value, b.value) && sameMarks(a.marks, b.marks);
+}
+function StaffLineImpl(p: LineProps): ReactNode {
   const { lanes, beats, spb, bars, value: val, marks, repeats, sp, stepW } = p;
   const perBar = beats * spb;
   const total = perBar * bars;
@@ -449,8 +477,28 @@ export function DrumStaff(props: DrumStaffProps) {
     }
     return { step, lane, sx, sy };
   }
+  /* the handlers given to a line never change identity (so memoised lines are not redrawn for them); each one forwards
+     to the handlers built from the current render */
+  const build = useRef<(b0: number, n: number) => Handlers>(buildHandlers);
+  build.current = buildHandlers;
+  const stable = useRef(new Map<string, Handlers>());
   function handlersFor(b0: number, n: number): Handlers | null {
     if (!props.editable) return null;
+    const key = b0 + ':' + n;
+    let h = stable.current.get(key);
+    if (!h) {
+      h = {
+        down: (e) => build.current(b0, n).down(e),
+        move: (e) => build.current(b0, n).move(e),
+        up: () => build.current(b0, n).up(),
+        leave: () => build.current(b0, n).leave(),
+        context: (e) => build.current(b0, n).context(e),
+      };
+      stable.current.set(key, h);
+    }
+    return h;
+  }
+  function buildHandlers(b0: number, n: number): Handlers {
     return {
       down: (e) => {
         if (e.button === 2) return;

@@ -52,6 +52,33 @@ export function atAudioTime(when: number, fn: () => void): ReturnType<typeof set
   return setTimeout(fn, delay);
 }
 
+/* Sounds are scheduled up to a couple of seconds ahead (see clock.ts); Stop silences the ones that have not sounded yet. */
+const pending: Array<{ n: AudioScheduledSourceNode; at: number }> = [];
+/** Remembers a source started at audio time `at`, so cancelScheduled() can stop it. */
+export function track(n: AudioScheduledSourceNode, at: number): void {
+  pending.push({ n, at });
+  if (typeof n.addEventListener === 'function')
+    n.addEventListener('ended', () => {
+      const i = pending.findIndex((p) => p.n === n);
+      if (i >= 0) pending.splice(i, 1);
+    });
+  if (pending.length > 512) pending.splice(0, pending.length - 512);
+}
+/** Stops every tracked source due at or after audio time `after` (what is already ringing keeps ringing). */
+export function cancelScheduled(after: number): void {
+  for (let i = pending.length - 1; i >= 0; i--) {
+    const p = pending[i]!;
+    if (p.at >= after) {
+      try {
+        p.n.stop(0);
+      } catch {
+        /* already stopped */
+      }
+      pending.splice(i, 1);
+    }
+  }
+}
+
 type Warm = (ctx: AudioContext) => void;
 const warmers: Warm[] = [];
 /** Registers work to do once the clock runs for the first time (decoding samples, voices…). */

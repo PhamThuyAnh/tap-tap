@@ -1,5 +1,7 @@
 import {
+  memo,
   useRef,
+  type MutableRefObject,
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent as RPointerEvent,
@@ -44,6 +46,130 @@ export interface DrumPadGridProps {
   wrapClassName?: string;
 }
 
+const EMPTY: number[] = [];
+interface Act {
+  press: (lane: string, i: number) => void;
+  ctxAt: (el: Element, lane: string, c: number) => void;
+  onContext?: DrumPadGridProps['onContext'];
+  lp: { t: ReturnType<typeof setTimeout> | undefined; fired: boolean };
+}
+interface RowProps {
+  ln: DrumLane;
+  r: number;
+  s0: number;
+  s1: number;
+  perBar: number;
+  spb: number;
+  beats: number;
+  bars: number;
+  first: number;
+  on: readonly number[];
+  marks: DrumMarks;
+  repeats: readonly number[];
+  playhead: number | null;
+  cursor: number | null;
+  showKeys: boolean;
+  openLabel?: string;
+  hasContext: boolean;
+  act: MutableRefObject<Act>;
+}
+/* One lane of pads. Memoised: a sheet of 16 bars has over 3000 pads, and while it plays the playhead moves up to 16
+   times a second — only the rows whose props changed are drawn again (the playhead reaches a row only through the
+   in-range `playhead` prop, the handlers through the `act` ref). */
+const PadRow = memo(function PadRow(p: RowProps): ReactNode {
+  const { ln, r, s0, s1, perBar, spb, beats, bars } = p;
+  const cells: ReactNode[] = [
+    <span key="lbl" className="tt-grid__lane">
+      <span className={'tt-grid__swatch tt-tone--' + ln.tone} aria-hidden />
+      {ln.label}
+      {ln.key && p.showKeys ? (
+        <span className="tt-grid__keys" aria-hidden>
+          <kbd className="tt-grid__key">{ln.key}</kbd>
+          {ln.key2 ? (
+            <kbd className="tt-grid__key" title={p.openLabel || 'Open hi-hat'}>
+              {ln.key2}
+            </kbd>
+          ) : null}
+        </span>
+      ) : null}
+    </span>,
+  ];
+  for (let c = s0; c < s1; c++) {
+    if (c > s0 && c % perBar === 0) cells.push(<span key={'gap' + c} className="tt-grid__gap" aria-hidden />);
+    const on = p.on.includes(c);
+    const mk = p.marks[ln.id + ':' + c];
+    const rep = p.repeats.includes(Math.floor(c / perBar));
+    const sib2 = c % spb;
+    const bn2 = (Math.floor(c / spb) % beats) + 1;
+    const laneId = ln.id;
+    const cc = c;
+    cells.push(
+      <button
+        key={c}
+        type="button"
+        data-r={r}
+        data-c={c}
+        tabIndex={r === 0 && c === p.first ? 0 : -1}
+        disabled={rep}
+        aria-pressed={on}
+        aria-label={
+          ln.label +
+          ', ' +
+          (sib2 === 0 ? 'beat ' + bn2 : bn2 + ' ' + countLabel(sib2, spb, bn2)) +
+          (bars > 1 ? ', bar ' + (Math.floor(c / perBar) + 1) : '') +
+          (mk ? ', ' + mk : '')
+        }
+        className={cx(
+          'tt-pad',
+          on && 'is-on tt-tone--' + ln.tone,
+          sib2 === 0 && 'is-beat',
+          c === p.playhead && 'is-now',
+          c === p.cursor && 'is-cursor',
+          rep && 'is-repeat',
+        )}
+        onClick={() => {
+          if (p.act.current.lp.fired) {
+            p.act.current.lp.fired = false;
+            return;
+          }
+          p.act.current.press(laneId, cc);
+        }}
+        onContextMenu={
+          p.hasContext
+            ? (e) => {
+                e.preventDefault();
+                p.act.current.onContext?.(laneId, cc, e.clientX, e.clientY);
+              }
+            : undefined
+        }
+        onPointerDown={
+          p.hasContext
+            ? (e: RPointerEvent<HTMLButtonElement>) => {
+                if (e.pointerType !== 'touch') return;
+                const el = e.currentTarget;
+                clearTimeout(p.act.current.lp.t);
+                p.act.current.lp.fired = false;
+                p.act.current.lp.t = setTimeout(() => {
+                  p.act.current.lp.fired = true;
+                  p.act.current.ctxAt(el, laneId, cc);
+                }, 480);
+              }
+            : undefined
+        }
+        onPointerUp={() => clearTimeout(p.act.current.lp.t)}
+        onPointerLeave={() => clearTimeout(p.act.current.lp.t)}
+      >
+        {on && mk && ARTIC[mk] ? ARTIC[mk].pad : null}
+      </button>,
+    );
+  }
+  return (
+    <div className="tt-grid__row" role="row">
+      {cells}
+    </div>
+  );
+});
+
 /** Every step of every drum as a pad. fromBar/barCount show a page; barsPerLine wraps it into stacked blocks. */
 export function DrumPadGrid(props: DrumPadGridProps) {
   const lanes = props.lanes || LANES;
@@ -55,7 +181,7 @@ export function DrumPadGrid(props: DrumPadGridProps) {
   const [val, setVal] = useControlled<DrumPattern>(props.value, props.defaultValue || {}, props.onChange);
   const [mks, setMks] = useControlled<DrumMarks>(props.marks, props.defaultMarks || {}, props.onMarksChange);
   const tool = props.tool || 'note';
-  const repeats = props.repeats || [];
+  const repeats = props.repeats || EMPTY;
   const ref = useRef<HTMLDivElement>(null);
   const from = Math.max(0, Math.min(bars - 1, props.fromBar || 0));
   const count = Math.max(1, Math.min(bars - from, props.barCount || bars - from));
@@ -92,11 +218,13 @@ export function DrumPadGrid(props: DrumPadGridProps) {
     const p = { ...val, [lane]: list.sort((a, b) => a - b) };
     commit(p, m);
   }
-  const lp = useRef<{ t: ReturnType<typeof setTimeout> | undefined; fired: boolean }>({ t: undefined, fired: false });
+  const lp = useRef<Act['lp']>({ t: undefined, fired: false });
   function ctxAt(el: Element, lane: string, c: number): void {
     const r = el.getBoundingClientRect();
     props.onContext?.(lane, c, r.left + r.width / 2, r.bottom + 4);
   }
+  const act = useRef<Act>({ press, ctxAt, onContext: props.onContext, lp: lp.current });
+  act.current = { press, ctxAt, onContext: props.onContext, lp: lp.current };
   function onKey(e: KeyboardEvent<HTMLDivElement>): void {
     const el = e.target as HTMLElement;
     if (!el.dataset || el.dataset.r == null) return;
@@ -149,98 +277,29 @@ export function DrumPadGrid(props: DrumPadGridProps) {
         </span>,
       );
     }
-    const rows = lanes.map((ln, r) => {
-      const cells: ReactNode[] = [
-        <span key="lbl" className="tt-grid__lane">
-          <span className={'tt-grid__swatch tt-tone--' + ln.tone} aria-hidden />
-          {ln.label}
-          {ln.key && props.showKeys !== false ? (
-            <span className="tt-grid__keys" aria-hidden>
-              <kbd className="tt-grid__key">{ln.key}</kbd>
-              {ln.key2 ? (
-                <kbd className="tt-grid__key" title={props.openLabel || 'Open hi-hat'}>
-                  {ln.key2}
-                </kbd>
-              ) : null}
-            </span>
-          ) : null}
-        </span>,
-      ];
-      for (let c = s0; c < s1; c++) {
-        if (c > s0 && c % perBar === 0) cells.push(<span key={'gap' + c} className="tt-grid__gap" aria-hidden />);
-        const on = (val[ln.id] || []).includes(c);
-        const mk = mks[ln.id + ':' + c];
-        const rep = repeats.includes(Math.floor(c / perBar));
-        const sib2 = c % spb;
-        const bn2 = (Math.floor(c / spb) % beats) + 1;
-        const laneId = ln.id;
-        const cc = c;
-        cells.push(
-          <button
-            key={c}
-            type="button"
-            data-r={r}
-            data-c={c}
-            tabIndex={r === 0 && c === from * perBar ? 0 : -1}
-            disabled={rep}
-            aria-pressed={on}
-            aria-label={
-              ln.label +
-              ', ' +
-              (sib2 === 0 ? 'beat ' + bn2 : bn2 + ' ' + countLabel(sib2, spb, bn2)) +
-              (bars > 1 ? ', bar ' + (Math.floor(c / perBar) + 1) : '') +
-              (mk ? ', ' + mk : '')
-            }
-            className={cx(
-              'tt-pad',
-              on && 'is-on tt-tone--' + ln.tone,
-              sib2 === 0 && 'is-beat',
-              c === props.playhead && 'is-now',
-              c === props.cursor && 'is-cursor',
-              rep && 'is-repeat',
-            )}
-            onClick={() => {
-              if (lp.current.fired) {
-                lp.current.fired = false;
-                return;
-              }
-              press(laneId, cc);
-            }}
-            onContextMenu={
-              props.onContext
-                ? (e) => {
-                    e.preventDefault();
-                    props.onContext?.(laneId, cc, e.clientX, e.clientY);
-                  }
-                : undefined
-            }
-            onPointerDown={
-              props.onContext
-                ? (e: RPointerEvent<HTMLButtonElement>) => {
-                    if (e.pointerType !== 'touch') return;
-                    const el = e.currentTarget;
-                    clearTimeout(lp.current.t);
-                    lp.current.fired = false;
-                    lp.current.t = setTimeout(() => {
-                      lp.current.fired = true;
-                      ctxAt(el, laneId, cc);
-                    }, 480);
-                  }
-                : undefined
-            }
-            onPointerUp={() => clearTimeout(lp.current.t)}
-            onPointerLeave={() => clearTimeout(lp.current.t)}
-          >
-            {on && mk && ARTIC[mk] ? ARTIC[mk].pad : null}
-          </button>,
-        );
-      }
-      return (
-        <div key={ln.id} className="tt-grid__row" role="row">
-          {cells}
-        </div>
-      );
-    });
+    const rows = lanes.map((ln, r) => (
+      <PadRow
+        key={ln.id}
+        ln={ln}
+        r={r}
+        s0={s0}
+        s1={s1}
+        perBar={perBar}
+        spb={spb}
+        beats={beats}
+        bars={bars}
+        first={from * perBar}
+        on={val[ln.id] || EMPTY}
+        marks={mks}
+        repeats={repeats}
+        playhead={props.playhead != null && props.playhead >= s0 && props.playhead < s1 ? props.playhead : null}
+        cursor={props.cursor != null && props.cursor >= s0 && props.cursor < s1 ? props.cursor : null}
+        showKeys={props.showKeys !== false}
+        openLabel={props.openLabel}
+        hasContext={!!props.onContext}
+        act={act}
+      />
+    ));
     const st: Record<string, string> = {
       '--tt-cols':
         'var(--lane-w, 136px) ' + Array.from({ length: n }, () => 'repeat(' + perBar + ', var(--cell))').join(' 2px '),
