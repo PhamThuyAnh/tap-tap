@@ -13,7 +13,7 @@ _Alternative:_ moving the folder up one level — avoided so the user's checkout
 
 **`reference/taptap-demo.html` is git-ignored.** It embeds the SampleFocus drum samples as base64, so committing it to
 a public repository would make the samples downloadable (see Licences). The rest of the hand-off (README, tokens,
-component docs, the reference bundle with the Piper voice clips) is committed as project documentation.
+component docs, the reference bundle) is committed as project documentation.
 _Alternative:_ committing a copy of the demo with the samples stripped — possible later with a small script.
 
 ## Licences
@@ -26,8 +26,9 @@ synthesised Web Audio voice. The audio code is unchanged otherwise (`setDrumSamp
 _Alternatives:_ a private npm package or a separate asset host for the samples; committing them to a private repo.
 Either can be plugged in by pointing `loadPrivateSamples` at another URL.
 
-**Counting voice (Piper TTS "Lessac", Blizzard 2013 dataset)** is shipped under `public/sounds/voice/` and credited in
-the README with the note that the dataset licence must be checked before commercial use.
+**Counting voice generated with Piper TTS and the "Kristin" voice** (public-domain LibriVox recordings, no
+attribution or commercial-use caveat), shipped under `public/sounds/voice/` and credited in the README. The hand-off's own
+`VOICE_COUNTS` clips were unusable: see "Changes requested".
 
 **Lufga and Avenir are not shipped.** They remain the first names in the `display` and `sans` stacks (used when
 installed locally); Lexend and Nunito Sans load from `@fontsource`. Because the `@fontsource-variable` packages register
@@ -142,19 +143,18 @@ editor writes one sheet 600 ms after the last edit.
 - **Bar number on beat 1** (owner, same day): "1 2 3 4 / 2 2 3 4 / 3 2 3 4 / 4 2 3 4" — beat 1 says the bar's
   number in a fixed 4-bar phrase (`PHRASE` in `voice.ts`; the first bar's is the emphatic ONE!), the other beats
   their own number. The scheduler keeps a bar counter again (advancing across dropped steps). No phrase setting.
+- **…and back to "ONE 2 3 4" in every bar** (owner, 1 Dec 2026): no bar numbers; the bar counter is gone again.
 - **Typing a tempo no longer moves the panel**: the BPM input took Chromium's own minimum input height plus its 2 px
   border, so the slider and everything below jumped while editing. `app.css` gives the input exactly 1em of height
   and absorbs the border with a negative margin (measured: panel 450 px before, during and after). The input also
   takes the exact measured width of the number it replaces (set on click), so − and + do not move either.
 - **Click under the voice at full level** (owner, after two steps up): `M_SETS.voice.v` equals the plain click set
   (0.55/0.28/0.10).
-- **Reading mode centres the score** (owner): on a wide window the staff stops at its natural width and used to
-  sit against the left edge; `app.css` centres each staff line (`margin-inline: auto`). Editing mode is unchanged.
 
 ## Code structure
 
 - `src/audio/` splits the bundle's audio into context + warm-up, clock, click sets, voice counts (URL-loaded with
-  onset compensation) and drum voices/samples. Modules register their warm-up work with `onAudioWarm` so the first tap
+  onset compensation and loudness normalisation) and drum voices/samples. Modules register their warm-up work with `onAudioWarm` so the first tap
   or key decodes samples and voices exactly as before.
 - `src/i18n/` holds every string of the bundle in two typed tables (`en`, `vi`); `vi` is checked against the shape of
   `en` by TypeScript so no key can be missing.
@@ -175,7 +175,7 @@ editor writes one sheet 600 ms after the last edit.
   fades faster. One dev-only difference was fixed: React StrictMode replayed the editor's save effect and
   showed the "Saved" toast on open; the first-document guard now compares the document object itself.
 - Unit tests: 50 (migration, DB seeding incl. retired samples, sheet file, lanes, clock scheduling incl. hidden tab
-  and stalls, voice onset, components).
+  and stalls, voice onset and gain, components).
 - e2e: 6 Playwright flows (metronome play/stop + tempo keys + settings keys, hidden-tab timing, create/edit/record/play
   a sheet + undo + autosave across reload, export → import round trip, theme + language switch + persistence, footer).
 - Differences that could not be matched: none known beyond the intended ones above. Not re-checked by hand on real

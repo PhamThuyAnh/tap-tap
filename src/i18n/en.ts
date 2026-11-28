@@ -60,7 +60,7 @@ export const en = {
       page: 'metronome',
       target: '#tt-page-metronome .tt-metro__grid',
       title: 'Settings',
-      text: 'Time signature (Q W E R), subdivision (A S D F) and the click sound (← →): Click, Woodblock, or Voice — every bar counted aloud over the click, with an emphatic “ONE” on beat 1. Changes while playing start on the next bar.',
+      text: 'Time signature (Q W E R), subdivision (A S D F) and the click sound (← →): Click, Woodblock, or Voice — every beat counted aloud over the click (“ONE, two, three, four”; subdivisions stay clicks). Changes while playing start on the next bar.',
     },
     {
       page: 'metronome',
@@ -222,6 +222,7 @@ export const en = {
     sub: 'Subdivision',
     accent: 'Sound',
     sounds: { click: 'Click', wood: 'Woodblock', voice: 'Voice' },
+    voiceTip: 'Every beat is counted aloud; subdivisions stay clicks.',
     subTip: 'Subdivision is off in 6/8 — the six eighth notes are already the count.',
     bpmEdit: 'Type a tempo (50–250) and press Enter',
     accentNote: 'Beat 1 is always accented.',

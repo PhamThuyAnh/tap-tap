@@ -9,7 +9,7 @@ colour themes, no account.
 ## Features
 
 - **Metronome** — 50–250 BPM, 2/4 · 3/4 · 4/4 · 6/8, subdivisions (1/4, 1/8, 1/8T, 1/16), three sounds (Click,
-  Woodblock, Voice — every bar counted aloud over the click), tap tempo, a swinging drawing that follows the beat.
+  Woodblock, Voice — every beat counted aloud over the click; subdivisions stay clicks), tap tempo, a swinging drawing that follows the beat.
   Timing comes from the Web Audio clock with look-ahead scheduling, so it stays exact in a background tab.
 - **Sheets** — a library of drum sheets (list or grid), four sample grooves, rename / duplicate / delete, export and
   import `.taptap.json`, restore the samples.
@@ -66,7 +66,8 @@ npm run build && npm run preview   # production build served under /tap-tap/
 ```
 
 Other scripts: `npm run tokens` regenerates `src/styles/tokens.css` from the design tokens; `node scripts/shots.mjs`
-takes comparison screenshots of the app and the reference demo.
+takes comparison screenshots of the app and the reference demo; `node scripts/make-voice.mjs` regenerates the spoken
+counts with Piper TTS (needs `piper-tts`, the Kristin model and ffmpeg; see the script header).
 
 Stack: Vite 7, React 18, TypeScript (strict), Dexie, Vitest + Testing Library, Playwright, ESLint + Prettier.
 Project layout:
@@ -89,9 +90,9 @@ Decisions taken while porting are in [DECISIONS.md](DECISIONS.md); the build pla
 - **Fonts** (self-hosted via `@fontsource`): Bricolage Grotesque, Lexend, Nunito Sans, JetBrains Mono, Noto Music —
   all under the SIL Open Font License. Lufga and Avenir are licensed typefaces: they are only named in the font
   stacks and are used when installed on your device; they are not shipped.
-- **Counting voice**: the spoken counts were generated with [Piper TTS](https://github.com/rhasspy/piper) using the
-  "Lessac" voice, which is trained on the Blizzard 2013 dataset. The dataset's licence terms must be checked before
-  any commercial use of these clips.
+- **Counting voice**: the spoken counts were generated with [Piper TTS](https://github.com/rhasspy/piper) and its
+  `en_US-kristin-medium` voice, trained on public-domain [LibriVox](https://librivox.org) recordings; the clips
+  (7 MP3s, 24 KB) are shipped in `public/sounds/voice/`.
 - **Drum samples**: the recorded one-shots come from [SampleFocus](https://samplefocus.com) under its standard
   licence, which allows use inside an app but not redistribution as downloadable files. They are therefore **not in
   this repository** and not in the public build (the kit falls back to its synthesised voices). Locally,

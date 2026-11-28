@@ -60,6 +60,7 @@ export interface ClickSet {
   sub: ToneSpec;
   /** levels: beat 1, other beats, subdivisions */
   v: [number, number, number];
+  /** this set also speaks the count (see voice.ts) */
   voice?: boolean;
 }
 
@@ -81,6 +82,7 @@ export const M_SETS: Record<AccentSound, ClickSet> = {
     acc: { type: 'square', f: 2300, d: 0.04 },
     beat: { type: 'square', f: 1500, d: 0.03 },
     sub: { type: 'square', f: 1500, d: 0.02 },
+    /* the click under the spoken count is as loud as the plain click set */
     v: [0.55, 0.28, 0.1],
     voice: true,
   },

@@ -170,7 +170,7 @@ describe('Metronome', () => {
     expect(onAcc).toHaveBeenLastCalledWith('wood');
     fireEvent.keyDown(window, { code: 'ArrowLeft' });
     fireEvent.keyDown(window, { code: 'ArrowLeft' });
-    expect(onAcc).toHaveBeenLastCalledWith('voice');
+    expect(onAcc).toHaveBeenLastCalledWith('voice'); // wraps around
     fireEvent.keyDown(window, { code: 'Space' });
     expect(onPlaying).toHaveBeenLastCalledWith(true);
     /* while playing the beat strip keeps the active bar's count until the bar line */

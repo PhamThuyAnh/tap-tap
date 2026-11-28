@@ -1,5 +1,4 @@
 /* Moves every base64 audio data URI out of the hand-off into real files:
-   - the spoken counts (Piper TTS "Lessac") from bundle.js VOICE_COUNTS → public/sounds/voice/<word>.mp3 (shipped)
    - the recorded drum one-shots (SampleFocus) from reference/taptap-demo.html → sounds-private/<voice>.mp3 + manifest.json
      (git-ignored: licensed for use inside the app only, never offered for download) */
 import fs from 'node:fs';
@@ -8,7 +7,6 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HANDOFF = path.join(ROOT, 'tap-tap-design-handoff/design-handoff');
-const BUNDLE = path.join(HANDOFF, 'design-system/components/bundle.js');
 const DEMO = path.join(HANDOFF, 'reference/taptap-demo.html');
 
 function extract(text, marker) {
@@ -38,10 +36,6 @@ function writeAll(map, dir) {
   fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   return { n: Object.keys(manifest).length, kb: Math.round(bytes / 1024) };
 }
-
-const bundle = fs.readFileSync(BUNDLE, 'utf8');
-const voice = writeAll(extract(bundle, 'var VOICE_COUNTS ='), path.join(ROOT, 'public/sounds/voice'));
-console.log(`voice counts: ${voice.n} files, ${voice.kb} KB → public/sounds/voice/`);
 
 if (fs.existsSync(DEMO)) {
   const demo = fs.readFileSync(DEMO, 'utf8');

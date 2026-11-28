@@ -6,8 +6,8 @@ import { usePlaybackClaim } from '@/hooks/usePlaybackClaim';
 import { useTempoPress } from '@/hooks/useTempoPress';
 import { atAudioTime, audioReady } from '@/audio/context';
 import { startClock } from '@/audio/clock';
+import { countWord, loadVoices, playVoice, voicesLoaded } from '@/audio/voice';
 import { ACC_SOUNDS, M_SETS, normalizeAccentSound, tone, type AccentSound } from '@/audio/tone';
-import { loadVoices, playVoice, VOICE_SYLL, voicesLoaded } from '@/audio/voice';
 import { BPM_MAX, BPM_MIN, clampBpm } from '@/data/lanes';
 import { t } from '@/i18n';
 import { type Lang, type Meter } from '@/data/types';
@@ -154,11 +154,11 @@ export function Metronome(props: MetronomeProps) {
       const ms = 60000 / a.bpm;
       if (!props.mute) {
         const set = M_SETS[want.current.acc] || M_SETS.click;
-        /* Voice bars: speak the count (number on the beat, its syllable on subdivisions) and keep the click underneath */
+        /* Voice: the beat number on every beat (an emphatic ONE on beat 1), the click underneath; subdivisions click.
+           A word may sound for the whole beat, until the next spoken word */
         if (set.voice) {
-          const syl = (VOICE_SYLL[a.sub] || VOICE_SYLL[1]!)[tick % a.sub];
-          const word = syl || (b === 0 ? '1acc' : (String(b + 1) as '2' | '3' | '4' | '5' | '6'));
-          playVoice(word, when, isBeat ? (b === 0 ? 1 : 0.82) : 0.6, (ms / a.sub / 1000) * 0.94);
+          const word = countWord(b, tick % a.sub);
+          if (word) playVoice(word, when, b === 0 ? 1 : 0.7, (ms / 1000) * 0.94);
         }
         if (isBeat && b === 0) tone(set.acc, set.v[0], when);
         else if (isBeat) tone(set.beat, set.v[1], when);
@@ -415,7 +415,7 @@ export function Metronome(props: MetronomeProps) {
               showKeys={shortcuts}
               options={ACC_SOUNDS.map((k) => ({ value: k, label: c.sounds[k] }))}
             />,
-            null,
+            acc === 'voice' ? c.voiceTip : null,
             '← →',
           )}
         </div>

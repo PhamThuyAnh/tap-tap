@@ -52,7 +52,7 @@ export const vi: Strings = {
       page: 'metronome',
       target: '#tt-page-metronome .tt-metro__grid',
       title: 'Cài đặt',
-      text: 'Nhịp (Q W E R), chia phách (A S D F) và âm thanh của phách (← →): Click, Woodblock hoặc Giọng đếm — giọng đếm “one, two, three, four” ở mọi ô nhịp, có click bên dưới, nhấn mạnh “ONE” ở phách 1. Đổi khi đang chạy sẽ áp dụng từ ô nhịp sau.',
+      text: 'Nhịp (Q W E R), chia phách (A S D F) và âm thanh của phách (← →): Click, Woodblock hoặc Giọng đếm — đọc số ở mọi phách, có click bên dưới (“ONE, two, three, four”; phách phụ vẫn là click). Đổi khi đang chạy sẽ áp dụng từ ô nhịp sau.',
     },
     {
       page: 'metronome',
@@ -209,6 +209,7 @@ export const vi: Strings = {
     sub: 'Subdivision',
     accent: 'Âm thanh',
     sounds: { click: 'Click', wood: 'Woodblock', voice: 'Giọng đếm' },
+    voiceTip: 'Đọc số ở mọi phách; phách phụ vẫn là click.',
     subTip: 'Nhịp 6/8 không dùng subdivision — sáu nốt móc đơn đã là phách đếm.',
     bpmEdit: 'Gõ tempo (50–250) rồi nhấn Enter',
     accentNote: 'Phách 1 luôn được nhấn.',

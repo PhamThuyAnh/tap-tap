@@ -11,19 +11,19 @@ nothing pushed or deployed (see `PUBLISH.md`).
 - [x] Vite 7 + React 18 + TypeScript strict, ESLint (flat) + Prettier, Vitest + Testing Library, Playwright
 - [x] `vite.config.ts`: `base: '/tap-tap/'`, build-time version/date, private-samples plugin
 - [x] `scripts/gen-tokens.mjs` → `src/styles/tokens.css` (byte-for-byte the demo's theme CSS, plus the self-hosted font names)
-- [x] `scripts/extract-sounds.mjs` → `public/sounds/voice/*.mp3` (shipped) and `sounds-private/*.mp3` (git-ignored)
+- [x] `scripts/extract-sounds.mjs` → `sounds-private/*.mp3` (git-ignored); `scripts/make-voice.mjs` → `public/sounds/voice/*.mp3` (Piper, Kristin)
 - [x] `PLAN.md`, `.gitignore` (samples and the reference demo stay private)
 
 ## Phase 1 — foundations (non-UI code out of the bundle)
 
 - [x] `src/lib/` — cx, DOM helpers (isTyping, platform keys, media queries), portal, tooltips (`installTips`)
 - [x] `src/hooks/` — useControlled, usePlaybackClaim, useTempoPress
-- [x] `src/audio/` — context + warm-up, look-ahead clock, click sets/tone, voice counts (URL-loaded, onset compensation),
+- [x] `src/audio/` — context + warm-up, look-ahead clock, click sets/tone, voice counts (URL-loaded, onset compensation, loudness-normalised),
       drum voices + samples (manifest-loaded, synth fallback), drum listener
 - [x] `src/data/` — types, lanes/kit/articulations, meter grid, resolvePattern, sheet file (export/import), presets (4 sample sheets),
       Dexie DB with `schemaVersion` + `migrateSheet()` + first-run seeding (+ demo localStorage import)
 - [x] `src/i18n/` — EN + VI strings (music terms stay English)
-- [x] Unit tests: migrate, DB seeding, sheet file round trip, resolvePattern/countLabel/meterGrid, clock scheduling, voice lead
+- [x] Unit tests: migrate, DB seeding, sheet file round trip, resolvePattern/countLabel/meterGrid, clock scheduling, voice lead and gain
 
 ## Phase 2 — components (`src/components/<Name>/`)
 
