@@ -1,0 +1,61 @@
+/* App-level layout (the demo page's extras): the shell fills the window, the metronome page is one centred column. */
+:root {
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+html {
+  scroll-padding-top: env(safe-area-inset-top, 0px);
+}
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+}
+#root > .tt-app {
+  height: 100%;
+  min-height: 0;
+}
+.app-metro {
+  display: grid;
+  gap: var(--fl-gap, 16px);
+  justify-items: center;
+  max-width: var(--fl-metro, 1040px);
+  margin: 0 auto;
+}
+.app-metro .app-phead {
+  width: 100%;
+  margin-bottom: 0;
+}
+.app-metro .tt-metro {
+  width: 100%;
+}
+.app-metro .tt-shortcuts {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  width: 100%;
+  box-sizing: border-box;
+}
+.app-help {
+  display: grid;
+  gap: var(--space-4);
+}
+.app-help h3 {
+  margin: 0;
+  font: 700 16px/22px var(--font-sans);
+  color: var(--ink);
+}
+.app-help .tt-shortcuts {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  justify-content: flex-start;
+}
+@media (pointer: coarse) {
+  .tt-app__page {
+    padding: var(--space-4);
+  }
+}

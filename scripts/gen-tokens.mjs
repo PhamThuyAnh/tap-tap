@@ -30,7 +30,9 @@ function block(id, base) {
   if (base) {
     for (const group of ['spacing', 'radius', 'size', 'blur'])
       for (const tok of t[group].tokens) out.push(`--${tok.name}:${val(tok.value)}`);
-    for (const [k, v] of Object.entries(t.type.families)) out.push(`--font-${k}:${v}`);
+    /* the self-hosted @fontsource variable fonts register as "<Name> Variable": put that name right before each Google name */
+    const SELF = /"(Bricolage Grotesque|Lexend|Nunito Sans|JetBrains Mono)"/g;
+    for (const [k, v] of Object.entries(t.type.families)) out.push(`--font-${k}:${v.replace(SELF, '"$1 Variable", "$1"')}`);
   }
   return out.join(';') + ';';
 }
