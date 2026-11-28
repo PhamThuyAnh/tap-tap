@@ -92,6 +92,8 @@ editor writes one sheet 600 ms after the last edit.
   drops an untouched copy). "Restore sample sheets" restores the four.
 - **Drum kit**: the kit view starts 8 px in so the ride's hit halo is no longer clipped on the right; in a kit panel
   narrower than 560 px the "Play freely…" hint moves under the panel head on its own line instead of being truncated.
+- **Sheet list view is two lines per row**: the created/edited dates sit on the line with the tempo, meter and length
+  (CSS only, `app.css`); the grid cards keep three lines.
 
 ## Code structure
 
@@ -110,14 +112,18 @@ editor writes one sheet 600 ms after the last edit.
 ## Verification
 
 - Visual comparison (`node scripts/shots.mjs`): app vs demo at 1440×900 and 1280×720, Practice room and Espresso, for
-  the metronome, the sheet list and the editor. No differences found beyond the intended footer change (LinkedIn →
-  GitHub + Report a bug). One dev-only difference was fixed: React StrictMode replayed the editor's save effect and
+  the metronome, the sheet list and the editor. At the time of the port no differences were found beyond the intended
+  footer change (LinkedIn → GitHub + Report a bug). Intended differences added since (see "Changes requested after the
+  port"): the sheet list shows four default sheets, two lines per row in list view and no tile morph on arrival; the
+  drum kit view is shifted 8 px and its hint moves under the head in a narrow panel; the hidden score is smaller and
+  fades faster. One dev-only difference was fixed: React StrictMode replayed the editor's save effect and
   showed the "Saved" toast on open; the first-document guard now compares the document object itself.
-- Unit tests: 46 (migration, DB seeding, sheet file, lanes, clock scheduling incl. hidden tab, voice onset, components).
+- Unit tests: 50 (migration, DB seeding incl. retired samples, sheet file, lanes, clock scheduling incl. hidden tab
+  and stalls, voice onset, components).
 - e2e: 6 Playwright flows (metronome play/stop + tempo keys + settings keys, hidden-tab timing, create/edit/record/play
   a sheet + undo + autosave across reload, export → import round trip, theme + language switch + persistence, footer).
-- Differences that could not be matched: none known. Not re-checked by hand on real tablets (pointer: coarse paths are
-  ported as-is).
+- Differences that could not be matched: none known beyond the intended ones above. Not re-checked by hand on real
+  tablets (pointer: coarse paths are ported as-is).
 
 ## Open points for later
 

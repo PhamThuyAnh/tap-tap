@@ -71,3 +71,24 @@ body {
   overflow: visible;
   text-overflow: clip;
 }
+
+/* Sheet library, list view: the dates share the line with the tempo, meter and length, so a row is two lines tall */
+.tt-lib__list:not(.is-grid) .tt-scard__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 0;
+}
+.tt-lib__list:not(.is-grid) .tt-scard__title {
+  flex: 0 0 100%;
+}
+.tt-lib__list:not(.is-grid) .tt-scard__time {
+  font-size: 13px;
+  line-height: 20px;
+}
+/* the separator belongs to the meta line (same 14px mono as its own dots, silent for screen readers), so when the
+   dates do not fit beside it they wrap to a clean line of their own */
+.tt-lib__list:not(.is-grid) .tt-scard__meta:has(+ .tt-scard__time)::after {
+  content: ' · ' / '';
+  white-space: pre;
+}
