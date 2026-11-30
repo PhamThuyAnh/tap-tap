@@ -92,3 +92,11 @@ body {
   content: ' · ' / '';
   white-space: pre;
 }
+
+/* Metronome: typing a tempo must not move the layout — the input takes exactly the height of the number it replaces
+   (Chromium gives inputs their own minimum height), and its 2px border is absorbed by a negative margin */
+.tt-metro__bpmin {
+  height: 1em;
+  line-height: 1;
+  margin: -2px 0;
+}

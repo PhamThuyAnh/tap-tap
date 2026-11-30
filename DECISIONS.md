@@ -94,6 +94,60 @@ editor writes one sheet 600 ms after the last edit.
   narrower than 560 px the "Play freely…" hint moves under the panel head on its own line instead of being truncated.
 - **Sheet list view is two lines per row**: the created/edited dates sit on the line with the tempo, meter and length
   (CSS only, `app.css`); the grid cards keep three lines.
+- **"Voice" metronome sound removed** (reported: no spoken count, then "two clicks on top of each other"). The 12
+  `VOICE_COUNTS` clips in the hand-off are not speech: each one is a single 10 ms transient followed by silence (the
+  loudest 50 ms sits at -27…-31 dBFS, no pitch periodicity), identical in bundle.js and the reference demo and decoded
+  without error in Edge 158 and Chromium. Boosting them only made the transient a second click. With no usable
+  recordings the option was dropped: `AccentSound` is `'click' | 'wood'`, `src/audio/voice.ts` and
+  `public/sounds/voice/` are gone, old prefs naming "voice"/"stick" fall back to the click. A real spoken count can
+  be added back later by restoring that module and shipping proper clips (a loudness-normalised set, about
+  -12 dBFS short-term).
+- **Voice regenerated from a different package** (same day). `scripts/make-voice.mjs` synthesises the 12 words with
+  Piper TTS and `en_US-ljspeech-high` (LJ Speech, public domain), trims the silence, lifts the peak to -1 dBFS and
+  encodes 48 kbps MP3s (33 KB in all). Measured: sustained sound for 120–200 ms per word, voiced pitch 145–220 Hz.
+  The voice module is restored with its loudness normalisation (loudest 50 ms → about -12 dBFS) and the limiter; the
+  click under the voice stays at half level. The "Voice" option, the tour text and the README credit are back.
+- **Voice counts bars, not beats** (owner's decision, 30 Nov 2026). Speaking every beat and subdivision cannot work at
+  tempo: a 1/16 syllable at 100 BPM lasts 150 ms, less than any intelligible TTS word. The purpose of the voice is to
+  know where you are in the phrase, so it now speaks the bar's number on beat 1 of every bar ("ONE! · · · two · · ·
+  three · · · four · · ·"), the other beats and all subdivisions click, and a Phrase setting (4 bars, default, or 8)
+  appears when Voice is selected. The voice is Piper "Kristin" with level intonation (`VOICE_PUNCT=,`, lower noise,
+  90 Hz high-pass), chosen by the owner on an audition page over LJSpeech, Cori and Bryce; the sentence-final
+  intonation of isolated words sounded low and creaky. The clip set is nine words (1–8 and the emphatic ONE).
+  The bar counter in the scheduler advances with the clock (also across dropped steps), so the spoken number stays
+  aligned with the on-screen bar.
+- **…and back to counting beats** (owner's decision, same day, after hearing it): "ONE! two three four" on every beat
+  as in the demo, but subdivisions stay clicks (no "and / e / a / trip / let" clips any more), so nothing crowds at
+  fast tempos; the Phrase setting and the bar counter are gone. The voice is raised two semitones
+  (`VOICE_PITCH=2`: resample up, `atempo` back, length unchanged) at the owner's request, and the script now keeps
+  only the first stretch of sound of each clip (Piper sometimes adds a stray syllable after a gap, heard as a tail on
+  "three"). Seven clips, 27 KB.
+- **Crisper voice** (owner: "needs more punch and clarity", "three sounds like three-ee", "a little lower"): the
+  comma (continuing) intonation lengthened the last vowel, visible as the level rising again at the end of the clip, so
+  the words are now sentence-final ("."), read at 0.85 pace with lower Piper noise, with a 3 kHz presence boost and a
+  gentle compressor (3:1, -18 dB) so every word starts hard; pitch +1 semitone instead of +2.
+- **"and" on 1/8** (owner): "ONE and two and three and four and"; triplets and 1/16 stay clicks. Eight clips.
+- **Pitch evened out, ONE accented** (owner: "stress ONE, higher than 2-3-4; and must match 2-3-4"). Measured before:
+  ONE! was the _lowest_ word (134 Hz, -1.4 st below 2-3-4) and "and" the highest (+1.7 st), because Piper's prosody
+  is random per word. `make-voice.mjs` now measures each clip's median pitch and shifts it to `VOICE_F0` (146 Hz),
+  with ONE! `VOICE_ACCENT` = 3 semitones above. After: 1–6 and "and" within ±0.2 st of each other, ONE! +3.5 st.
+- **Words no longer cut at subdivisions** (owner: "1/8 and 1/16 cut the voice audibly"). A word was faded at the
+  length of one subdivision step (117 ms for a 1/16 at 120 BPM). It now lasts until the next _spoken_ word: a whole
+  beat with 1/4, triplets and 1/16, half a beat plus 80 ms of overlap with 1/8.
+- **Accent by loudness, not pitch** (owner: "stress it, not a higher pitch"; "click under the voice a little
+  louder"). ONE! is back at the pitch of the other numbers (`VOICE_ACCENT` default 0) and the levels are now ONE 1.0,
+  other beats 0.7 (+3 dB apart), "and" 0.35 (owner: "quiet"); the click under the voice is 0.40/0.20/0.08 (about 3 dB under the plain
+  click set instead of 6).
+- **"and" removed again** (owner, 1 Dec 2026): every subdivision is a click; seven clips.
+- **Bar number on beat 1** (owner, same day): "1 2 3 4 / 2 2 3 4 / 3 2 3 4 / 4 2 3 4" — beat 1 says the bar's
+  number in a fixed 4-bar phrase (`PHRASE` in `voice.ts`; the first bar's is the emphatic ONE!), the other beats
+  their own number. The scheduler keeps a bar counter again (advancing across dropped steps). No phrase setting.
+- **Typing a tempo no longer moves the panel**: the BPM input took Chromium's own minimum input height plus its 2 px
+  border, so the slider and everything below jumped while editing. `app.css` gives the input exactly 1em of height
+  and absorbs the border with a negative margin (measured: panel 450 px before, during and after). The input also
+  takes the exact measured width of the number it replaces (set on click), so − and + do not move either.
+- **Click under the voice at full level** (owner, after two steps up): `M_SETS.voice.v` equals the plain click set
+  (0.55/0.28/0.10).
 
 ## Code structure
 

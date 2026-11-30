@@ -88,6 +88,8 @@ export function Metronome(props: MetronomeProps) {
   const [swing, setSwing] = useState<{ n: number; ms: number; t?: number }>({ n: 0, ms: 400 });
   const [barN, setBarN] = useState(0);
   const [editing, setEditing] = useState(false);
+  /* the input takes exactly the width the number had, so − and + stay put while a tempo is typed */
+  const editW = useRef(0);
   const [pending, setPending] = useState(false);
   const [tapN, setTapN] = useState(0);
   const taps = useRef<number[]>([]);
@@ -307,6 +309,7 @@ export function Metronome(props: MetronomeProps) {
                     defaultValue={bpm}
                     aria-label={c.bpmEdit}
                     maxLength={3}
+                    style={editW.current ? { width: editW.current, boxSizing: 'border-box' } : undefined}
                     onFocus={(e) => e.target.select()}
                     onKeyDown={(e) => {
                       e.stopPropagation();
@@ -328,7 +331,10 @@ export function Metronome(props: MetronomeProps) {
                     className="tt-metro__bpm tt-metro__bpmbtn"
                     aria-label={c.tempo + ' ' + bpm + ' BPM. ' + c.bpmEdit}
                     data-tip={c.bpmEdit}
-                    onClick={() => setEditing(true)}
+                    onClick={(e) => {
+                      editW.current = e.currentTarget.getBoundingClientRect().width;
+                      setEditing(true);
+                    }}
                   >
                     {bpm}
                   </button>
