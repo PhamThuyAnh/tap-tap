@@ -155,6 +155,12 @@ editor writes one sheet 600 ms after the last edit.
   build ships an empty `sounds/drums/manifest.json` placeholder so the browser no longer logs a 404 for the missing
   private samples (a local build still overwrites it with the real manifest; `TAPTAP_PUBLIC=1 vite build` produces the
   Pages variant on purpose).
+- **↑ ↓ always change the tempo** (owner: after clicking a sound, ↑ ↓ switched the sound instead of the BPM). Segment
+  groups now answer only to ← → and a mouse click on a segment no longer takes focus; the metronome's ↑ ↓ shortcut
+  works whatever has focus except the slider (which handles its own keys). Tab navigation is unchanged. The same
+  audit found the pads: after a mouse click on a pad, Space toggled that pad instead of playing; pads no longer take
+  focus on a mouse click either (keyboard users Tab into the grid, where Space/Enter still toggle). Checked and fine:
+  Play, −/+, Tap tempo, the kit pieces (already focus-free), the Reading-mode switch, library buttons.
 - **Reading mode centres the score** (owner): on a wide window the staff stops at its natural width and used to
   sit against the left edge; `app.css` centres each staff line (`margin-inline: auto`). Editing mode is unchanged.
 

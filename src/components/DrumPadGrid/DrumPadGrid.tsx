@@ -156,6 +156,8 @@ const PadRow = memo(function PadRow(p: RowProps): ReactNode {
               }
             : undefined
         }
+        /* a mouse click does not take focus: Space keeps meaning Play/Stop afterwards (Tab into the grid for Space/Enter) */
+        onMouseDown={(e) => e.preventDefault()}
         onPointerUp={() => clearTimeout(p.act.current.lp.t)}
         onPointerLeave={() => clearTimeout(p.act.current.lp.t)}
       >

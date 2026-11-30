@@ -29,6 +29,27 @@ describe('Button', () => {
 });
 
 describe('SegmentedControl', () => {
+  it('leaves ↑ ↓ alone (they belong to the page)', () => {
+    const onChange = vi.fn();
+    render(
+      <SegmentedControl<string>
+        label="Sound"
+        defaultValue="click"
+        onChange={onChange}
+        options={[
+          { value: 'click', label: 'Click' },
+          { value: 'wood', label: 'Woodblock' },
+        ]}
+      />,
+    );
+    const on = screen.getByRole('radio', { name: 'Click' });
+    on.focus();
+    fireEvent.keyDown(on, { key: 'ArrowDown' });
+    fireEvent.keyDown(on, { key: 'ArrowUp' });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(on, { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenLastCalledWith('wood');
+  });
   it('is a radio group; arrow keys move the selection and focus', async () => {
     const onChange = vi.fn();
     render(

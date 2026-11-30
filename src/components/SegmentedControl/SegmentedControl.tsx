@@ -26,7 +26,9 @@ export interface SegmentedControlProps<V> {
   className?: string;
 }
 
-/** Radio-group segments; the chosen one has its own border and the `selected` background. Arrow keys move through it. */
+/** Radio-group segments; the chosen one has its own border and the `selected` background. ← → move through it (↑ ↓ are
+    left to the page: on the metronome they change the tempo whatever has focus). A mouse click does not take focus, so
+    the page's arrow shortcuts keep working after clicking a segment. */
 export function SegmentedControl<V extends string | number>({
   options,
   value,
@@ -48,8 +50,7 @@ export function SegmentedControl<V extends string | number>({
   function onKey(e: KeyboardEvent<HTMLDivElement>): void {
     if (disabled) return;
     const idx = options.findIndex((o) => o.value === cur);
-    const d =
-      e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!d) return;
     e.preventDefault();
     e.stopPropagation();
@@ -80,6 +81,7 @@ export function SegmentedControl<V extends string | number>({
             aria-keyshortcuts={o.key || undefined}
             className={cx('tt-seg__opt', on && 'is-on')}
             onClick={() => set(o.value)}
+            onMouseDown={(e) => e.preventDefault()}
             title={o.title}
           >
             {o.icon ? <Icon name={o.icon} size={16} /> : null}

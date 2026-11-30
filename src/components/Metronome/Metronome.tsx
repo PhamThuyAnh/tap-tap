@@ -220,7 +220,8 @@ export function Metronome(props: MetronomeProps) {
         return;
       }
       if (code === 'ArrowUp' || code === 'ArrowDown') {
-        if (inGroup || onRange) return;
+        /* tempo, wherever the focus is (a segment group only uses ← →); the slider handles its own keys */
+        if (onRange) return;
         e.preventDefault();
         if (!e.repeat) press.start(code === 'ArrowUp' ? 1 : -1);
         return;
