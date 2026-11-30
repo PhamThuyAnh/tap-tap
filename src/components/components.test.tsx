@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { Button } from './Button/Button';
 import { Dialog } from './Dialog/Dialog';
@@ -216,5 +217,41 @@ describe('AppFooter', () => {
     );
     expect(screen.queryByText(/linkedin/i)).toBeNull();
     expect(screen.getByText('Asher Phạm')).toBeInTheDocument();
+  });
+});
+
+describe('Dialog: Enter', () => {
+  function Rename({ onConfirm, onCancel }: { onConfirm: (v: string) => void; onCancel: () => void }) {
+    const [v, setV] = useState('old');
+    return (
+      <Dialog
+        open
+        title="Rename"
+        confirmLabel="Save"
+        cancelLabel="Cancel"
+        onConfirm={() => onConfirm(v)}
+        onCancel={onCancel}
+      >
+        <input aria-label="Name" value={v} onChange={(e) => setV(e.target.value)} />
+      </Dialog>
+    );
+  }
+  it('confirms from a text field with the text typed since the dialog opened', async () => {
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+    render(<Rename onConfirm={onConfirm} onCancel={onCancel} />);
+    const input = screen.getByLabelText('Name');
+    await userEvent.clear(input);
+    await userEvent.type(input, 'new name');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onConfirm).toHaveBeenCalledWith('new name');
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+  it('leaves Enter on a button to that button', () => {
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+    render(<Rename onConfirm={onConfirm} onCancel={onCancel} />);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), { key: 'Enter' });
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 });

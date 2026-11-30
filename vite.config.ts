@@ -32,18 +32,16 @@ function privateSounds(): Plugin {
         if (!prefix) return next();
         const name = path.basename(url.slice(prefix.length));
         const file = path.join(PRIVATE_SOUNDS, name);
-        if (!name || !fs.existsSync(file)) {
-          res.statusCode = 404;
-          res.end();
-          return;
-        }
+        /* not in sounds-private/: fall through to public/ (the empty placeholder manifest) */
+        if (!name || !fs.existsSync(file)) return next();
         res.setHeader('Content-Type', mime[path.extname(name)] ?? 'application/octet-stream');
         res.setHeader('Cache-Control', 'no-store');
         fs.createReadStream(file).pipe(res);
       });
     },
     closeBundle() {
-      if (!fs.existsSync(PRIVATE_SOUNDS)) return;
+      /* TAPTAP_PUBLIC=1 builds exactly what GitHub Pages gets: no private samples, the placeholder manifest only */
+      if (process.env.TAPTAP_PUBLIC || !fs.existsSync(PRIVATE_SOUNDS)) return;
       const out = path.join(ROOT, 'dist', SOUNDS_URL);
       fs.mkdirSync(out, { recursive: true });
       for (const f of fs.readdirSync(PRIVATE_SOUNDS)) fs.copyFileSync(path.join(PRIVATE_SOUNDS, f), path.join(out, f));

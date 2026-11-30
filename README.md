@@ -50,7 +50,8 @@ pause while a text field has focus. Tablets get neither shortcuts nor keycaps.
 
 ## Your data stays in the browser
 
-Sheets are saved automatically to IndexedDB (via Dexie) in this browser; theme and keycap settings in localStorage.
+Sheets are saved automatically to IndexedDB (via Dexie) in this browser; theme, language, keycap and list/grid settings in
+localStorage.
 There is no server, no sign-in and no analytics. **Export JSON** is your backup and the way to move sheets to another
 device; **Import JSON** always adds a new sheet.
 
@@ -78,7 +79,8 @@ src/data/        types, lanes, sheet file format, sample sheets, IndexedDB + mig
 src/i18n/        English and Vietnamese strings
 src/components/  one folder per component (class names and CSS from the design system)
 src/app/         page wiring and preferences
-public/sounds/   spoken counts (voice/); drum samples are served from the git-ignored sounds-private/ in dev
+public/sounds/   spoken counts (voice/) and an empty drums/manifest.json placeholder; the real drum samples are
+                 served from the git-ignored sounds-private/ in dev and copied into dist/ by a local build
 ```
 
 The design hand-off (tokens, component docs, reference bundle) lives in `tap-tap-design-handoff/design-handoff/`.

@@ -57,8 +57,8 @@ editor writes one sheet 600 ms after the last edit.
 
 ## Behaviour kept as in the demo (not "improved")
 
-- **Language is not persisted**: the first visit follows the browser, the EN/VI switch changes it for the session.
-  The hand-off only promises to remember the theme and the keycap switch.
+- **Language**: the first visit follows the browser; since 1 Dec 2026 the EN/VI choice is remembered in the prefs
+  record (`lang`), as the owner asked (the hand-off only promised the theme and the keycap switch).
 - **Sample sheets**: the demo ships eight; on 29 Nov 2026 the owner cut the defaults to four (see below).
 - The metronome's "Voice" sound was once called "stick" in older prefs; `normalizeAccentSound` maps it.
 - The `inert` attribute on the hidden page is set with an empty string (React 18 has no typing for it).
@@ -150,6 +150,13 @@ editor writes one sheet 600 ms after the last edit.
   takes the exact measured width of the number it replaces (set on click), so − and + do not move either.
 - **Click under the voice at full level** (owner, after two steps up): `M_SETS.voice.v` equals the plain click set
   (0.55/0.28/0.10).
+- **From the whole-project verification (1 Dec 2026)**: Enter in a dialog's text field now confirms it (the rename box
+  needed a click on Save); the library's list/grid choice is remembered in the prefs record (`view`); and the public
+  build ships an empty `sounds/drums/manifest.json` placeholder so the browser no longer logs a 404 for the missing
+  private samples (a local build still overwrites it with the real manifest; `TAPTAP_PUBLIC=1 vite build` produces the
+  Pages variant on purpose).
+- **Reading mode centres the score** (owner): on a wide window the staff stops at its natural width and used to
+  sit against the left edge; `app.css` centres each staff line (`margin-inline: auto`). Editing mode is unchanged.
 
 ## Code structure
 
@@ -185,4 +192,3 @@ editor writes one sheet 600 ms after the last edit.
 
 - Decide where the drum samples should live for the public site (see Licences); until then the public build is synth-only.
 - Switch the Pages workflow trigger to `push` on `main` once the first manual deploy is confirmed (`PUBLISH.md`).
-- Persisting the language choice would be a one-line change in `src/app/prefs.ts` if wanted.

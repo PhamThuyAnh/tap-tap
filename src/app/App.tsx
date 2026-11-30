@@ -22,16 +22,17 @@ const DEFAULT_LAYOUT: EditorLayout = { a: 'staff', b: 'kit', c: 'grid' };
 
 export function App() {
   const touch = isTouch();
-  const [lang, setLang] = useState<Lang>(detectLang);
   const [page, setPage] = useState<Page>('metronome');
   const [sheets, setSheetsState] = useState<Sheet[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
-  const c = t(lang).app;
 
   useEffect(() => savePrefs(prefs), [prefs]);
   const setPref = <K extends keyof Prefs>(k: K, v: Prefs[K]): void => setPrefs((p) => ({ ...p, [k]: v }));
+  const lang: Lang = prefs.lang || detectLang();
+  const setLang = (v: Lang): void => setPref('lang', v);
+  const c = t(lang).app;
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
@@ -147,6 +148,8 @@ export function App() {
               onOpen={setOpen}
               onCreate={create}
               samples={SAMPLE_SHEETS}
+              view={prefs.view || 'grid'}
+              onViewChange={(v) => setPref('view', v)}
             />
           )
         }

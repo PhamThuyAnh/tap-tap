@@ -35,15 +35,26 @@ export function Dialog({
 }: DialogProps) {
   const titleId = 'tt-dlg-' + useId();
   const cardRef = useRef<HTMLDivElement>(null);
+  /* the key handler is installed once per opening; it must call the latest callbacks (the rename box's confirm
+     reads the text typed since) */
+  const latest = useRef({ onConfirm, onCancel });
+  latest.current = { onConfirm, onCancel };
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
     const first = cardRef.current?.querySelector<HTMLElement>('button, input');
     first?.focus();
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' && onCancel) {
+      const { onConfirm: confirm, onCancel: cancel } = latest.current;
+      if (e.key === 'Escape' && cancel) {
         e.preventDefault();
-        onCancel();
+        cancel();
+      }
+      /* Enter in a text field confirms (e.g. the rename box); buttons keep their own Enter */
+      const t = e.target as HTMLElement | null;
+      if (e.key === 'Enter' && confirm && t && t.tagName === 'INPUT' && cardRef.current?.contains(t)) {
+        e.preventDefault();
+        confirm();
       }
     };
     window.addEventListener('keydown', onKey);
