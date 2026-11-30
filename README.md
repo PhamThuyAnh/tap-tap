@@ -4,7 +4,7 @@ A metronome and a drum sheet maker for drummers, in the browser. Tap pads or cli
 itself; keep your sheets in your browser, back them up as JSON and print them to PDF. English and Vietnamese, six
 colour themes, no account.
 
-**Live:** https://phamthuyanh.github.io/tap-tap/ (after publishing — see [PUBLISH.md](PUBLISH.md))
+**Live:** https://phamthuyanh.github.io/tap-tap/ (see [PUBLISH.md](PUBLISH.md))
 
 ## Features
 

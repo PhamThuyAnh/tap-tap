@@ -1,7 +1,8 @@
 # Publishing tap&tap to GitHub Pages
 
-Everything is prepared; nothing has been pushed or deployed yet. The steps below publish the app at
-**https://phamthuyanh.github.io/tap-tap/**.
+Published on 1 Dec 2026: the repository is public and the site is live at **https://phamthuyanh.github.io/tap-tap/**
+(Pages source: GitHub Actions). The steps below are what was done, kept for a redeploy or a fork. Note: GitHub Pages
+on a private repository needs a paid plan; on the Free plan the repository has to be public.
 
 ## 0. Check the local state
 
