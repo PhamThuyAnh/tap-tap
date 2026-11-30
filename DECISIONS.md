@@ -148,6 +148,8 @@ editor writes one sheet 600 ms after the last edit.
   takes the exact measured width of the number it replaces (set on click), so − and + do not move either.
 - **Click under the voice at full level** (owner, after two steps up): `M_SETS.voice.v` equals the plain click set
   (0.55/0.28/0.10).
+- **Reading mode centres the score** (owner): on a wide window the staff stops at its natural width and used to
+  sit against the left edge; `app.css` centres each staff line (`margin-inline: auto`). Editing mode is unchanged.
 
 ## Code structure
 

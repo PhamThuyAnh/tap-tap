@@ -100,3 +100,8 @@ body {
   line-height: 1;
   margin: -2px 0;
 }
+
+/* Reading mode: a score narrower than the page sits in the middle, like a printed page, not against the left edge */
+.tt-editor__read .tt-staff__svg {
+  margin-inline: auto;
+}
