@@ -40,7 +40,7 @@ export const DEFAULT_LANES: Record<DrumClass, boolean> = {
 export const CLASS_FACTOR: Partial<Record<DrumClass, number>> = { tom1: 3, tom2: 3, floor: 3, crash: 2.5, ride: 2.5 };
 
 export function defaultReview(): ReviewOptions {
-  return { meter: '4/4', factor: 1, shift: 0, sensitivity: 0.1, lanes: { ...DEFAULT_LANES } };
+  return { meter: '4/4', factor: 1, shift: 0, sensitivity: 0.2, lanes: { ...DEFAULT_LANES } };
 }
 
 const median = (x: number[]): number => {

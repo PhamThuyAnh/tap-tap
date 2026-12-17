@@ -147,3 +147,26 @@ describe('grid helpers', () => {
     expect(guessDownbeat(hits, beats, 4)).toBe(1);
   });
 });
+
+describe('scoreOnsets', () => {
+  it('matches each reference onset once, within the window, per class', async () => {
+    const { scoreOnsets } = await import('./evaluate');
+    const ref = [
+      { t: 1, cls: 'KD' },
+      { t: 2, cls: 'KD' },
+      { t: 2, cls: 'SD' },
+    ];
+    const est = [
+      { t: 1.03, cls: 'KD' },
+      { t: 1.04, cls: 'KD' },
+      { t: 2.2, cls: 'KD' },
+      { t: 2.01, cls: 'SD' },
+      { t: 3, cls: 'HH' },
+    ];
+    const s = scoreOnsets(ref, est, 0.05, [{ t: 3.01, cls: 'HH' }]);
+    expect(s.classes.KD).toMatchObject({ tp: 1, fp: 2, fn: 1 });
+    expect(s.classes.SD).toMatchObject({ tp: 1, fp: 0, fn: 0, f: 1 });
+    expect(s.classes.HH).toMatchObject({ tp: 0, fp: 0, fn: 0 });
+    expect(s.all).toMatchObject({ tp: 2, fp: 2, fn: 1 });
+  });
+});

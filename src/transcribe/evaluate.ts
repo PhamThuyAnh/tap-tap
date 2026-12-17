@@ -72,3 +72,77 @@ export function score(want: SheetData, got: SheetData): { lanes: Partial<Record<
   }
   return { lanes, f: TP + FP + FN ? (2 * TP) / (2 * TP + FP + FN) : 1 };
 }
+
+/** One onset of a reference annotation or of a transcription, in seconds. */
+export interface TimedOnset {
+  t: number;
+  cls: string;
+}
+export interface OnsetScore {
+  tp: number;
+  fp: number;
+  fn: number;
+  f: number;
+  precision: number;
+  recall: number;
+}
+const fScore = (tp: number, fp: number, fn: number): OnsetScore => ({
+  tp,
+  fp,
+  fn,
+  f: tp + fp + fn ? (2 * tp) / (2 * tp + fp + fn) : 1,
+  precision: tp + fp ? tp / (tp + fp) : 1,
+  recall: tp + fn ? tp / (tp + fn) : 1,
+});
+
+/**
+ * Onset-level scoring, the way drum transcription papers report it: per class, each reference onset can be matched
+ * by one detected onset of the same class within ±`window` seconds (closest first). `ignore` holds reference onsets
+ * that are neither required nor wrong (e.g. hi-hat pedal chicks the app does not write): a detection on one of them
+ * is not counted as a false positive.
+ */
+export function scoreOnsets(
+  ref: readonly TimedOnset[],
+  est: readonly TimedOnset[],
+  window = 0.05,
+  ignore: readonly TimedOnset[] = [],
+): { classes: Record<string, OnsetScore>; all: OnsetScore } {
+  const classes: Record<string, OnsetScore> = {};
+  const names = new Set([...ref.map((o) => o.cls), ...est.map((o) => o.cls)]);
+  let TP = 0;
+  let FP = 0;
+  let FN = 0;
+  for (const cls of names) {
+    const r = ref.filter((o) => o.cls === cls).map((o) => o.t);
+    const e = est.filter((o) => o.cls === cls).map((o) => o.t);
+    const ig = ignore.filter((o) => o.cls === cls).map((o) => o.t);
+    /* all candidate pairs within the window, closest first; each onset used once */
+    const pairs: Array<[number, number, number]> = [];
+    for (let i = 0; i < r.length; i++)
+      for (let j = 0; j < e.length; j++) {
+        const d = Math.abs(r[i]! - e[j]!);
+        if (d <= window) pairs.push([d, i, j]);
+      }
+    pairs.sort((a, b) => a[0] - b[0]);
+    const usedR = new Set<number>();
+    const usedE = new Set<number>();
+    for (const [, i, j] of pairs) {
+      if (usedR.has(i) || usedE.has(j)) continue;
+      usedR.add(i);
+      usedE.add(j);
+    }
+    const tp = usedR.size;
+    let fp = 0;
+    e.forEach((t, j) => {
+      if (usedE.has(j)) return;
+      if (ig.some((x) => Math.abs(x - t) <= window)) return;
+      fp++;
+    });
+    const fn = r.length - tp;
+    classes[cls] = fScore(tp, fp, fn);
+    TP += tp;
+    FP += fp;
+    FN += fn;
+  }
+  return { classes, all: fScore(TP, FP, FN) };
+}

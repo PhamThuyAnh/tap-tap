@@ -10,15 +10,27 @@ import { renderVoice, type SynthVoice } from './synth';
 export type DrumClass = 'kick' | 'snare' | 'tom1' | 'tom2' | 'floor' | 'hihat' | 'crash' | 'ride';
 export const DRUM_CLASSES: readonly DrumClass[] = ['kick', 'snare', 'tom1', 'tom2', 'floor', 'hihat', 'crash', 'ride'];
 
-/** Templates: one per voice, several may feed one class */
-const COMPONENTS: ReadonlyArray<{ voice: SynthVoice; cls: DrumClass }> = [
+/** Templates: the app's voices, plus retuned / shorter variants of kick, snare and hi-hat (real kits are tuned
+    lower or higher, and damped or ringing, compared with the synth kit); several may feed one class. */
+interface Component {
+  voice: SynthVoice;
+  cls: DrumClass;
+  tune?: number;
+  decay?: number;
+}
+const COMPONENTS: readonly Component[] = [
   { voice: 'kick', cls: 'kick' },
+  { voice: 'kick', cls: 'kick', tune: 0.7 },
+  { voice: 'kick', cls: 'kick', tune: 0.5, decay: 0.6 },
   { voice: 'snare', cls: 'snare' },
+  { voice: 'snare', cls: 'snare', tune: 0.8, decay: 1.4 },
+  { voice: 'snare', cls: 'snare', tune: 1.3, decay: 0.6 },
   { voice: 'xstick', cls: 'snare' },
   { voice: 'tom1', cls: 'tom1' },
   { voice: 'tom2', cls: 'tom2' },
   { voice: 'floor', cls: 'floor' },
   { voice: 'hihat', cls: 'hihat' },
+  { voice: 'hihat', cls: 'hihat', tune: 0.75 },
   { voice: 'hihatOpen', cls: 'hihat' },
   { voice: 'crash', cls: 'crash' },
   { voice: 'crash2', cls: 'crash' },
@@ -51,7 +63,7 @@ interface Templates {
   /** patches summing to 1: each component at the onset frame and one frame either side (an onset found in a busy
       mix can land a frame early or late) */
   patches: Float32Array[];
-  /** which component each patch belongs to */
+  /** which component each patch belongs to (−1: a "not a drum" patch) */
   comp: number[];
   /** total of the patch of one normal hit (vel 0.6): the unit a recording's hits are measured in */
   ref: number[];
@@ -64,9 +76,9 @@ export function templates(): Templates {
   const comp: number[] = [];
   const ref: number[] = [];
   const lead = 0.2;
-  COMPONENTS.forEach(({ voice }, ci) => {
+  COMPONENTS.forEach(({ voice, tune, decay }, ci) => {
     const x = new Float32Array(Math.round((lead + 0.6) * SR));
-    x.set(renderVoice(voice, SR, 0.6, 0.6), Math.round(lead * SR));
+    x.set(renderVoice(voice, SR, 0.6, 0.6, 7, tune, decay), Math.round(lead * SR));
     const s = spectrogram(x);
     const nov = novelty(percussive(s));
     let t = Math.round(lead * s.fps);
@@ -81,6 +93,20 @@ export function templates(): Templates {
       ref.push(sum);
     }
   });
+  /* "not a drum": a note that starts and holds (piano, guitar, voice, bass) — energy in a few neighbouring bands,
+     level over the patch's frames. Each is a place for a pitched onset's energy to go instead of the snare. */
+  const B = patches[0]!.length / PATCH;
+  const width = 4;
+  for (let b0 = 0; b0 + width <= B; b0 += width >> 1) {
+    const p = new Float32Array(PATCH * B);
+    for (let k = 0; k < PATCH; k++) for (let b = b0; b < b0 + width; b++) p[k * B + b] = k === 0 ? 0.3 : 1;
+    let sum = 0;
+    for (let i = 0; i < p.length; i++) sum += p[i]!;
+    for (let i = 0; i < p.length; i++) p[i]! /= sum;
+    patches.push(p);
+    comp.push(-1);
+    ref.push(1);
+  }
   TEMPLATES = { patches, comp, ref };
   return TEMPLATES;
 }
@@ -98,15 +124,17 @@ export interface DrumHit {
   open?: boolean;
 }
 
-/** A drum must reach this share of the loudest drum at its onset to count (cymbals and toms pick up the most
-    bleed from snare and kick). */
-const BLEED_SHARE: Partial<Record<DrumClass, number>> = {
-  crash: 0.45,
-  ride: 0.45,
-  hihat: 0.3,
-  tom1: 0.3,
-  tom2: 0.3,
-  floor: 0.3,
+/** A drum must reach this share of the loudest of the listed drums at its onset to count: a kick spills into the
+    snare and the toms, a snare into the toms, everything into the cymbals. (A snare next to a loud hi-hat is not
+    checked: that is where ghost notes live.) */
+const BLEED: Partial<Record<DrumClass, [number, DrumClass[]]>> = {
+  snare: [0.35, ['kick']],
+  tom1: [0.45, ['kick', 'snare']],
+  tom2: [0.45, ['kick', 'snare']],
+  floor: [0.45, ['kick', 'snare']],
+  hihat: [0.3, ['kick', 'snare', 'crash', 'ride']],
+  crash: [0.45, ['kick', 'snare', 'hihat', 'tom1', 'tom2', 'floor']],
+  ride: [0.45, ['kick', 'snare', 'hihat', 'tom1', 'tom2', 'floor']],
 };
 
 /** Onsets: peaks of the onset curve over all bands, and of the low and high bands on their own (a hi-hat between
@@ -136,7 +164,7 @@ function percentile(x: ArrayLike<number>, p: number): number {
  * Non-negative least squares by multiplicative updates (KL divergence, Lee & Seung): how much of each template
  * the patch x holds. Templates are fixed; only the gains move. Same input, same output.
  */
-export function unmix(x: Float32Array, tpl: Float32Array[], iterations = 80): Float64Array {
+export function unmix(x: Float32Array, tpl: Float32Array[], iterations = 50): Float64Array {
   const K = tpl.length;
   const n = x.length;
   let total = 0;
@@ -166,20 +194,65 @@ export function unmix(x: Float32Array, tpl: Float32Array[], iterations = 80): Fl
  * onset is a hit. The raw spectrogram is used for the open hi-hat check (an open hat rings on).
  */
 export function detectDrums(perc: Spec, raw: Spec, onProgress?: (p: number) => void): DrumHit[] {
-  const tpl = templates();
+  const base = templates();
   const onsets = onsetFrames(perc);
-  const patch = new Float32Array(PATCH * raw.bands);
-  const levels: Array<Map<DrumClass, number>> = [];
-  onsets.forEach((t, i) => {
-    const g = unmix(patchAt(raw, t, patch), tpl.patches);
-    const m = new Map<DrumClass, number>();
-    tpl.patches.forEach((_, k) => {
-      const cls = COMPONENTS[tpl.comp[k]!]!.cls;
-      m.set(cls, (m.get(cls) || 0) + g[k]! / tpl.ref[k]!);
+  const patches = onsets.map((t) => patchAt(raw, t));
+  const measure = (
+    tpl: { patches: Float32Array[]; cls: Array<DrumClass | null>; ref: number[] },
+    from: number,
+    to: number,
+  ) =>
+    patches.map((p, i) => {
+      const g = unmix(p, tpl.patches);
+      const m = new Map<DrumClass, number>();
+      tpl.patches.forEach((_, k) => {
+        const cls = tpl.cls[k];
+        if (cls) m.set(cls, (m.get(cls) || 0) + g[k]! / tpl.ref[k]!);
+      });
+      if (onProgress && (i & 15) === 0) onProgress(from + ((to - from) * i) / patches.length);
+      return m;
     });
-    levels.push(m);
-    if (onProgress && (i & 15) === 0) onProgress(i / onsets.length);
-  });
+  const first = {
+    patches: base.patches,
+    cls: base.comp.map((c) => (c < 0 ? null : COMPONENTS[c]!.cls)),
+    ref: base.ref,
+  };
+  let levels = measure(first, 0, 0.5);
+  /* second pass: kick, snare and hi-hat learn this recording's sound from the onsets where they clearly played alone
+     (template adaptation, as in Wu & Lerch 2015), and every onset is split again with those added */
+  const learned = { patches: first.patches.slice(), cls: first.cls.slice(), ref: first.ref.slice() };
+  for (const cls of ['kick', 'snare', 'hihat'] as const) {
+    const top = percentile(
+      levels.map((m) => m.get(cls) ?? 0).filter((v) => v > 0),
+      0.5,
+    );
+    const pick: number[] = [];
+    levels.forEach((m, i) => {
+      const own = m.get(cls) ?? 0;
+      let all = 0;
+      for (const v of m.values()) all += v;
+      if (own >= top && own >= 0.7 * all) pick.push(i);
+    });
+    if (pick.length < 6) continue;
+    const avg = new Float32Array(patches[0]!.length);
+    const units: number[] = [];
+    for (const i of pick) {
+      const p = patches[i]!;
+      let sum = 0;
+      for (let k = 0; k < p.length; k++) sum += p[k]!;
+      if (!sum) continue;
+      for (let k = 0; k < p.length; k++) avg[k]! += p[k]! / sum;
+      units.push(sum / (levels[i]!.get(cls) ?? 1));
+    }
+    let tot = 0;
+    for (let k = 0; k < avg.length; k++) tot += avg[k]!;
+    for (let k = 0; k < avg.length; k++) avg[k]! /= tot || 1;
+    units.sort((a, b) => a - b);
+    learned.patches.push(avg);
+    learned.cls.push(cls);
+    learned.ref.push(units[units.length >> 1]!);
+  }
+  if (learned.patches.length > first.patches.length) levels = measure(learned, 0.5, 1);
   /* the recording's loudness: a clear hit of its main drums (onsets that are only a bass note or noise are many but
      weak, so a high percentile of the strongest drum per onset) */
   const tops = levels.map((m) => Math.max(0, ...m.values()));
@@ -195,13 +268,13 @@ export function detectDrums(perc: Spec, raw: Spec, onProgress?: (p: number) => v
   };
   onsets.forEach((t, i) => {
     const m = levels[i]!;
-    const top = Math.max(0, ...m.values());
     for (const [cls, level] of m) {
       const strength = level / gain;
       if (strength < MIN_STRENGTH) continue;
-      /* bleed: a share of a much louder hit at the same onset (a snare's rattle in the crash band, a kick's boom in
-         the floor tom) is not a hit of its own */
-      if (level < (BLEED_SHARE[cls] ?? 0) * top) continue;
+      /* bleed: a share of a much louder hit at the same onset (a kick's boom in the floor tom, a snare's rattle in
+         the crash band) is not a hit of its own */
+      const bleed = BLEED[cls];
+      if (bleed && level < bleed[0] * Math.max(0, ...bleed[1].map((o) => m.get(o) ?? 0))) continue;
       const hit: DrumHit = { t: t / perc.fps, cls, strength, level };
       if (cls === 'hihat') {
         let peak = 0;

@@ -66,18 +66,32 @@ All of it is deterministic TypeScript in `src/transcribe/` (no training, no mode
    bar and 8th/16th periods under a prior around 120 BPM; then one 1/16 grid is fitted to the onsets as a whole
    (a sheet has one tempo) and allowed to drift by less than half a 1/16 every eight beats.
 4. **Which drum** — at every onset, what the hit added to the spectrum over its first ~70 ms is split into
-   templates made from the app's own drum voices (non-negative least squares; `src/transcribe/synth.ts` renders the
-   voices offline). Each drum's share, measured in "normal hits", decides whether it was played; toms and cymbals
-   must stand out more, and a share that is only bleed from a much louder drum at the same moment is dropped.
+   templates (non-negative least squares): the app's own drum voices rendered offline by `src/transcribe/synth.ts`,
+   retuned and damped variants of kick, snare and hi-hat, and "not a drum" templates (a note that starts and holds)
+   that take the energy of guitars, keys and voices. A second pass adds kick, snare and hi-hat templates learned from
+   the recording itself (the onsets where each clearly played alone). Each drum's share, measured in "normal hits",
+   decides whether it was played; toms and cymbals must stand out more, and a share that is only bleed from a louder
+   drum at the same moment (a kick in the snare and toms, anything in the cymbals) is dropped.
 5. **Sheet** — every hit goes to the nearest 1/16 within its beat; bar 1 is the beat with most kick and crash and
    least snare; the loudest and softest notes of a lane become accents and ghost notes; a hi-hat that keeps ringing is
    written open.
 
-Tested on the four sample sheets rendered by the synth kit: clean, and humanised (±10 ms, ±15 % velocity) over a
-bass line, a chord pad and noise. Every note F-measure is above 0.9 clean and above 0.85 with the band (kick and
-snare near 1.0), well ahead of a band-energy baseline. Real recordings with other kits, room sound and dense mixes
-will do worse — the result is a draft to correct in the editor. Not supported yet: 6/8, swing and triplets (the grid
-is straight 1/16), tempo changes, hi-hat pedal, cross stick, crash 2 and ride bell (folded into snare, crash, ride).
+### How well it works
+
+Measured on **MDB Drums** (23 real recordings from MedleyDB with annotated drum onsets, beats and downbeats;
+CC BY-NC-SA 4.0, not included — clone https://github.com/CarlSouthall/MDBDrums and run
+`npm run eval:transcribe -- --mdb "<path>/MDB Drums"`). F-measure of the hits (±50 ms) at the default sensitivity:
+
+| MDB Drums, 15 pop / rock tracks | All hits | Kick | Snare | Hi-hat | Toms | Cymbals | Tempo right (×2/÷2 allowed) | Bar 1 right |
+| ------------------------------- | -------- | ---- | ----- | ------ | ---- | ------- | --------------------------- | ----------- |
+| drums only                      | 0.82     | 0.97 | 0.84  | 0.78   | 0.04 | 0.02    | 93 % (100 %)                | 67 %        |
+| full mix (band + vocals)        | 0.66     | 0.87 | 0.55  | 0.67   | 0.02 | 0.07    | 80 % (93 %)                 | 53 %        |
+
+Jazz (swing, brushes) is much lower (0.35 full mix) — a straight 1/16 grid does not fit it. On the app's own synth
+kit the four sample sheets come back with 0.84–0.97 (clean) and 0.80–0.95 (over a backing band). In short: kick,
+snare and hi-hat are a useful draft, toms and cymbals are mostly missed, and a full mix needs more fixing than a drum
+track. Not supported yet: 6/8, swing and triplets (the grid is straight 1/16), tempo changes, hi-hat pedal, cross
+stick, crash 2 and ride bell (folded into snare, crash, ride).
 
 ## Your data stays in the browser
 

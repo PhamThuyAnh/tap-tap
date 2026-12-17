@@ -93,6 +93,9 @@ interface Ctx {
   at: number;
   sr: number;
   rand: () => number;
+  /** frequency and decay multipliers, for template variants (another tuning, a deader or livelier drum) */
+  tune?: number;
+  decay?: number;
 }
 function add(c: Ctx, sig: Float32Array): void {
   const n = Math.min(sig.length, c.out.length - c.at);
@@ -111,20 +114,24 @@ function tone(
   },
 ): void {
   const a = o.a || 0.002;
-  const len = Math.ceil((a + o.d + 0.01) * c.sr);
+  const k = c.tune ?? 1;
+  const d = o.d * (c.decay ?? 1);
+  const len = Math.ceil((a + d + 0.01) * c.sr);
   const sig = new Float32Array(len);
-  const glide = o.glide || o.d;
+  const glide = (o.glide || o.d) * (c.decay ?? 1);
+  const f0 = o.f0 * k;
+  const f1 = o.f1 ? o.f1 * k : 0;
   let ph = 0;
   for (let i = 0; i < len; i++) {
     const t = i / c.sr;
-    const f = o.f1 ? o.f0 * Math.pow(o.f1 / o.f0, Math.min(1, t / glide)) : o.f0;
+    const f = f1 ? f0 * Math.pow(f1 / f0, Math.min(1, t / glide)) : f0;
     ph += f / c.sr;
     ph -= Math.floor(ph);
     let v: number;
     if (o.type === 'triangle') v = 1 - 4 * Math.abs(ph - 0.5);
     else if (o.type === 'square') v = ph < 0.5 ? 1 : -1;
     else v = Math.sin(2 * Math.PI * ph);
-    sig[i] = v * env(i, c.sr, o.peak, a, o.d);
+    sig[i] = v * env(i, c.sr, o.peak, a, d);
   }
   add(c, sig);
 }
@@ -133,12 +140,14 @@ function noise(
   o: { type?: FilterType; f?: number; q?: number; hp?: number; peak: number; a?: number; d: number },
 ): void {
   const a = o.a || 0.001;
-  const len = Math.ceil((a + o.d + 0.01) * c.sr);
+  const k = c.tune ?? 1;
+  const d = o.d * (c.decay ?? 1);
+  const len = Math.ceil((a + d + 0.01) * c.sr);
   const sig = new Float32Array(len);
   for (let i = 0; i < len; i++) sig[i] = c.rand() * 2 - 1;
-  if (o.type) biquad(sig, c.sr, o.type, o.f ?? 1000, o.q ?? (o.type === 'bandpass' ? 1 : Math.SQRT1_2));
-  if (o.hp) biquad(sig, c.sr, 'highpass', o.hp);
-  for (let i = 0; i < len; i++) sig[i]! *= env(i, c.sr, o.peak, a, o.d);
+  if (o.type) biquad(sig, c.sr, o.type, (o.f ?? 1000) * k, o.q ?? (o.type === 'bandpass' ? 1 : Math.SQRT1_2));
+  if (o.hp) biquad(sig, c.sr, 'highpass', o.hp * k);
+  for (let i = 0; i < len; i++) sig[i]! *= env(i, c.sr, o.peak, a, d);
   add(c, sig);
 }
 function metal(
@@ -146,10 +155,12 @@ function metal(
   o: { base: number; bp: number; q?: number; hp: number; peak: number; a?: number; d: number },
 ): void {
   const a = o.a || 0.001;
-  const len = Math.ceil((a + o.d + 0.01) * c.sr);
+  const k = c.tune ?? 1;
+  const d = o.d * (c.decay ?? 1);
+  const len = Math.ceil((a + d + 0.01) * c.sr);
   const sig = new Float32Array(len);
   for (const r of [2, 3, 4.16, 5.43, 6.79, 8.21]) {
-    const f = (o.base * r) / c.sr;
+    const f = (o.base * k * r) / c.sr;
     let ph = c.rand();
     for (let i = 0; i < len; i++) {
       ph += f;
@@ -157,9 +168,9 @@ function metal(
       sig[i]! += ph < 0.5 ? 0.16 : -0.16;
     }
   }
-  biquad(sig, c.sr, 'bandpass', o.bp, o.q || 0.8);
-  biquad(sig, c.sr, 'highpass', o.hp);
-  for (let i = 0; i < len; i++) sig[i]! *= env(i, c.sr, o.peak, a, o.d);
+  biquad(sig, c.sr, 'bandpass', o.bp * k, o.q || 0.8);
+  biquad(sig, c.sr, 'highpass', o.hp * k);
+  for (let i = 0; i < len; i++) sig[i]! *= env(i, c.sr, o.peak, a, d);
   add(c, sig);
 }
 
@@ -245,9 +256,20 @@ export function renderHits(hits: readonly SynthHit[], dur: number, sr: number, s
   return out;
 }
 
-/** One hit of a voice, `dur` seconds long (for templates). */
-export function renderVoice(voice: SynthVoice, sr: number, vel = 0.6, dur = 0.5, seed = 7): Float32Array {
-  return renderHits([{ t: 0, voice, vel }], dur, sr, seed);
+/** One hit of a voice, `dur` seconds long (for templates); `tune` and `decay` scale its frequencies and decays. */
+export function renderVoice(
+  voice: SynthVoice,
+  sr: number,
+  vel = 0.6,
+  dur = 0.5,
+  seed = 7,
+  tune = 1,
+  decay = 1,
+): Float32Array {
+  const out = new Float32Array(Math.ceil(dur * sr));
+  VOICES[voice]({ out, at: 0, sr, rand: rng(seed), tune, decay }, vel);
+  for (let i = 0; i < out.length; i++) out[i]! *= 0.9;
+  return out;
 }
 
 /** The hits a sheet plays (repeats resolved, open hi-hat as its own voice, flams as two hits), from `lead` seconds. */

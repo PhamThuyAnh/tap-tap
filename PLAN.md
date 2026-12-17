@@ -66,3 +66,15 @@ nothing pushed or deployed (see `PUBLISH.md`).
       end-to-end transcription of the four samples clean and over a backing band vs the baseline, determinism,
       silence; component tests of the dialog and the library; Playwright: import a WAV, save, reload, save & open, cancel
 - [ ] Later: 6/8 and triplet grids, a waveform with draggable part markers, a "low confidence" highlight in the editor
+
+## Phase 7 — measured on real recordings (Dec 2026)
+
+- [x] `scripts/eval/` — WAV reader + resampler for Node, MDB Drums loader, onset scoring (±50 ms per class, ignore
+      list for hi-hat pedal / tambourine), tempo and bar-1 checks, sensitivity sweep, Markdown + JSON report
+      (`npm run eval:transcribe -- --mdb "<path>/MDB Drums" [--set pop] [--mix full_mix|drum_only]`)
+- [x] Detector changes from the measurements (see DECISIONS.md): template variants, "not a drum" templates, bleed
+      rules, second pass with learned templates, default sensitivity 0.2 — full mix pop/rock 0.37 → 0.66, drums only
+      0.49 → 0.82
+- [ ] GMD / E-GMD / ENST-Drums loaders (hosts blocked in the build environment)
+- [ ] A personal test set of chart songs: sheets written by ear in tap&tap + bar-1 time, scored at sheet level
+- [ ] Cymbals and toms on real kits; play the original audio with the sheet for checking by ear
