@@ -18,6 +18,12 @@ colour themes, no account.
   ride bell, hi-hat, open hi-hat, pedal, toms, snare, cross stick, floor tom, kick), per-note articulation menu,
   repeat bars, undo / redo, record a take in real time, metronome click while playing, reading mode, print / PDF.
   The three sections can be resized, swapped and folded; the layout adapts to what is shown.
+- **Import audio** — turn a recording (MP3, WAV, OGG, M4A, FLAC) into a draft sheet: pick a part of up to two
+  minutes, tap&tap finds the tempo, the bars and the drums (kick, snare, hi-hat with open/closed, three toms, crash,
+  ride, accents and ghost notes), lets you fix tempo (×2 / ÷2 / typed), bar 1, sensitivity and which drums to write,
+  then **Save to Sheets** or **Save & open** in the editor. Plain signal processing in a Web Worker — no AI model, no
+  server: the audio never leaves the device and is not kept. Best on recordings where the drums are loud; see
+  [How audio import works](#how-audio-import-works).
 - **Look** — Practice room, Espresso, Neon, Royal, Volt and Orchid themes; a hidden sheet of music lights up
   under the mouse pointer; keycaps on every control can be switched off.
 - **Guided tour** of each page from the `?` button.
@@ -48,6 +54,31 @@ colour themes, no account.
 Keys are read from `KeyboardEvent.code`, so Vietnamese input methods (Telex, VNI) do not get in the way; shortcuts
 pause while a text field has focus. Tablets get neither shortcuts nor keycaps.
 
+## How audio import works
+
+All of it is deterministic TypeScript in `src/transcribe/` (no training, no model file, same input → same sheet):
+
+1. **Spectrogram** — the chosen part is down-mixed and resampled to 22.05 kHz with Web Audio, then a 1024-point FFT
+   every 11.6 ms on a log-frequency axis (12 bands per octave, 30 Hz – 11 kHz).
+2. **Drums apart from the rest** — harmonic/percussive separation by median filtering (Fitzgerald 2010): sustained
+   notes are horizontal lines on a spectrogram, hits are vertical.
+3. **Tempo and beat** — an onset curve (spectral flux) is autocorrelated, each candidate tempo scored on its beat,
+   bar and 8th/16th periods under a prior around 120 BPM; then one 1/16 grid is fitted to the onsets as a whole
+   (a sheet has one tempo) and allowed to drift by less than half a 1/16 every eight beats.
+4. **Which drum** — at every onset, what the hit added to the spectrum over its first ~70 ms is split into
+   templates made from the app's own drum voices (non-negative least squares; `src/transcribe/synth.ts` renders the
+   voices offline). Each drum's share, measured in "normal hits", decides whether it was played; toms and cymbals
+   must stand out more, and a share that is only bleed from a much louder drum at the same moment is dropped.
+5. **Sheet** — every hit goes to the nearest 1/16 within its beat; bar 1 is the beat with most kick and crash and
+   least snare; the loudest and softest notes of a lane become accents and ghost notes; a hi-hat that keeps ringing is
+   written open.
+
+Tested on the four sample sheets rendered by the synth kit: clean, and humanised (±10 ms, ±15 % velocity) over a
+bass line, a chord pad and noise. Every note F-measure is above 0.9 clean and above 0.85 with the band (kick and
+snare near 1.0), well ahead of a band-energy baseline. Real recordings with other kits, room sound and dense mixes
+will do worse — the result is a draft to correct in the editor. Not supported yet: 6/8, swing and triplets (the grid
+is straight 1/16), tempo changes, hi-hat pedal, cross stick, crash 2 and ride bell (folded into snare, crash, ride).
+
 ## Your data stays in the browser
 
 Sheets are saved automatically to IndexedDB (via Dexie) in this browser; theme, language, keycap and list/grid settings in
@@ -75,6 +106,7 @@ Project layout:
 
 ```
 src/audio/       audio clock, click sets, spoken counts, drum voices and samples
+src/transcribe/  audio import: spectrogram, separation, tempo and beat grid, drum detection, sheet writer, Worker
 src/data/        types, lanes, sheet file format, sample sheets, IndexedDB + migration
 src/i18n/        English and Vietnamese strings
 src/components/  one folder per component (class names and CSS from the design system)

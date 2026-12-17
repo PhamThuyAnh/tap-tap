@@ -164,6 +164,44 @@ editor writes one sheet 600 ms after the last edit.
 - **Reading mode centres the score** (owner): on a wide window the staff stops at its natural width and used to
   sit against the left edge; `app.css` centres each staff line (`margin-inline: auto`). Editing mode is unchanged.
 
+## Import audio (Dec 2026)
+
+**Signal processing, not a model.** The owner asked for a feature that is pure code logic: no AI per session, no
+server, statically part of the app. The transcription is classic DSP in TypeScript (spectrogram, HPSS, onset curves,
+autocorrelation tempo, template decomposition) running in a Web Worker. Same input, same output.
+_Alternatives:_ an ONNX drum-transcription model in the browser (better on real mixes, but a model file, a licence to
+check and not "pure logic"); a server with source separation (Demucs) — no backend on GitHub Pages.
+
+**No YouTube or URL import.** Downloading audio from YouTube breaks its terms of service and needs a server; the owner
+dropped every YouTube-related idea (link import, embedded player, tab-audio capture). Only files the user has.
+
+**The audio is never stored or uploaded.** It is decoded, cut, analysed in memory and dropped when the dialog closes;
+only the sheet is saved. No schema change: a draft is an ordinary sheet titled "‹file› (draft)".
+
+**Templates come from the app's own synth voices.** `src/transcribe/synth.ts` is an offline copy of the recipes in
+`src/audio/drums.ts` (seeded noise, RBJ biquads), so the templates ship as code, not as audio, and the same renderer
+makes the test recordings. The private SampleFocus samples are not used (licence: in-app playback only).
+
+**2-D templates at onsets instead of NMF over the whole spectrogram.** A first version factorised the full
+spectrogram with 1-D templates (semi-adaptive NMF): a kick's falling pitch was split between the kick and the floor
+tom and hi-hats were lost. Decomposing each onset's first ~70 ms (bands × 6 frames, each template also one frame
+early and late) fixed both. On the four samples the first NMF version scored F 0.27–0.53; the
+onset-template version, with the fixes below, scores 0.92–0.98.
+
+**One tempo per sheet.** A sheet has one BPM, so the beat grid is fitted as a whole and may only drift by less than
+half a 1/16 per eight beats; a dynamic-programming tracker (Ellis 2007) slipped onto the off-beats in the syncopated
+bars of "Funk groove & break". The review offers ×2 / ÷2 and a typed BPM for octave mistakes.
+
+**Toms and cymbals must stand out more** (3× and 2.5× the sensitivity): a bass note looks a lot like a floor tom
+and noise a lot like a ride. A drum that is under 30–45 % of the loudest drum at the same onset is treated as bleed.
+
+**Limits accepted for now:** 4/4, 3/4, 2/4 only (6/8 needs an eighth-note beat unit), straight 1/16 grid (no
+triplets/swing), up to 120 s per analysis and 64 bars per draft, hi-hat pedal / cross stick / crash 2 / ride bell
+not written (pedal) or folded into snare / crash / ride.
+
+**Dialog grew an optional third action** (`altLabel`/`onAlt`/`altDisabled`) and `confirmDisabled`/`hideConfirm`, so
+the review can offer Cancel · Save to Sheets · Save & open; every existing dialog renders as before.
+
 ## Code structure
 
 - `src/audio/` splits the bundle's audio into context + warm-up, clock, click sets, voice counts (URL-loaded with

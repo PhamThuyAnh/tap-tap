@@ -52,3 +52,17 @@ nothing pushed or deployed (see `PUBLISH.md`).
 
 - [x] `.github/workflows/pages.yml` — install → lint → typecheck → unit tests → build → upload Pages artifact → deploy; `workflow_dispatch` only
 - [x] `PUBLISH.md`, `README.md`, `DECISIONS.md`
+
+## Phase 6 — import audio (Dec 2026)
+
+- [x] `src/transcribe/` — FFT + log-frequency spectrogram, median-filter HPSS, onset curves and peak picking, tempo by
+      autocorrelation with a prior, one-tempo 1/16 grid fit with bounded drift, 2-D template decomposition of each
+      onset (templates rendered from the app's synth voices by `synth.ts`), bleed suppression, open hi-hat check,
+      quantiser to `SheetData` (tempo ×2/÷2/typed, bar-1 shift, sensitivity, lanes, accents/ghosts), band-energy baseline
+- [x] Web Worker + client (decode, cut, down-mix/resample with `OfflineAudioContext`, progress, cancel)
+- [x] `AudioImport` dialog (file → part + time signature → progress → review) with **Save to Sheets** and
+      **Save & open**; `Dialog` gained an optional third action and disabled/hidden confirm; `wave` icon; EN + VI strings
+- [x] Unit tests: DSP and rhythm (FFT, bands, HPSS, click-track tempo, sample tempos), quantiser (14 cases),
+      end-to-end transcription of the four samples clean and over a backing band vs the baseline, determinism,
+      silence; component tests of the dialog and the library; Playwright: import a WAV, save, reload, save & open, cancel
+- [ ] Later: 6/8 and triplet grids, a waveform with draggable part markers, a "low confidence" highlight in the editor

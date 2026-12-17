@@ -14,6 +14,15 @@ export interface DialogProps {
   tone?: 'default' | 'danger';
   onConfirm?: () => void;
   onCancel?: () => void;
+  /** A third action between Cancel and the confirm button (secondary style). */
+  altLabel?: string;
+  altIcon?: IconName;
+  onAlt?: () => void;
+  altDisabled?: boolean;
+  /** The confirm (and the third) action can't be used yet; Enter does nothing. */
+  confirmDisabled?: boolean;
+  /** No confirm button (e.g. while work is running and only Cancel makes sense). */
+  hideConfirm?: boolean;
   /** Position inside the nearest positioned container instead of the viewport. */
   inline?: boolean;
   className?: string;
@@ -30,6 +39,12 @@ export function Dialog({
   tone,
   onConfirm,
   onCancel,
+  altLabel,
+  altIcon,
+  onAlt,
+  altDisabled,
+  confirmDisabled,
+  hideConfirm,
   inline,
   className,
 }: DialogProps) {
@@ -37,22 +52,22 @@ export function Dialog({
   const cardRef = useRef<HTMLDivElement>(null);
   /* the key handler is installed once per opening; it must call the latest callbacks (the rename box's confirm
      reads the text typed since) */
-  const latest = useRef({ onConfirm, onCancel });
-  latest.current = { onConfirm, onCancel };
+  const latest = useRef({ onConfirm, onCancel, blocked: !!(confirmDisabled || hideConfirm) });
+  latest.current = { onConfirm, onCancel, blocked: !!(confirmDisabled || hideConfirm) };
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
     const first = cardRef.current?.querySelector<HTMLElement>('button, input');
     first?.focus();
     const onKey = (e: KeyboardEvent): void => {
-      const { onConfirm: confirm, onCancel: cancel } = latest.current;
+      const { onConfirm: confirm, onCancel: cancel, blocked } = latest.current;
       if (e.key === 'Escape' && cancel) {
         e.preventDefault();
         cancel();
       }
       /* Enter in a text field confirms (e.g. the rename box); buttons keep their own Enter */
       const t = e.target as HTMLElement | null;
-      if (e.key === 'Enter' && confirm && t && t.tagName === 'INPUT' && cardRef.current?.contains(t)) {
+      if (e.key === 'Enter' && confirm && !blocked && t && t.tagName === 'INPUT' && cardRef.current?.contains(t)) {
         e.preventDefault();
         confirm();
       }
@@ -82,9 +97,21 @@ export function Dialog({
           <Button variant="ghost" onClick={onCancel}>
             {cancelLabel || 'Cancel'}
           </Button>
-          <Button variant={tone === 'danger' ? 'danger' : 'primary'} icon={confirmIcon} onClick={onConfirm}>
-            {confirmLabel || 'OK'}
-          </Button>
+          {altLabel ? (
+            <Button variant="secondary" icon={altIcon} onClick={onAlt} disabled={altDisabled}>
+              {altLabel}
+            </Button>
+          ) : null}
+          {hideConfirm ? null : (
+            <Button
+              variant={tone === 'danger' ? 'danger' : 'primary'}
+              icon={confirmIcon}
+              onClick={onConfirm}
+              disabled={confirmDisabled}
+            >
+              {confirmLabel || 'OK'}
+            </Button>
+          )}
         </div>
       </div>
     </div>,

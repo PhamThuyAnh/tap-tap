@@ -105,3 +105,117 @@ body {
 .tt-editor__read .tt-staff__svg {
   margin-inline: auto;
 }
+
+/* Import audio (src/components/AudioImport) */
+.tt-dialog.app-aimp .tt-dialog__card {
+  width: min(560px, 100%);
+  max-height: calc(100% - 2 * var(--space-4));
+  overflow-y: auto;
+}
+.app-aimp :is(.app-aimp__pick, .app-aimp__part, .app-aimp__review, .app-aimp__busy) {
+  display: grid;
+  gap: var(--space-3);
+}
+.app-aimp p {
+  margin: 0;
+}
+.app-aimp__pick {
+  justify-items: start;
+}
+.app-aimp__note {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-muted);
+}
+.app-aimp__error {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-weight: 600;
+}
+.app-aimp__file-name {
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.app-aimp__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  align-items: start;
+}
+.app-aimp__field {
+  display: grid;
+  gap: var(--space-2);
+}
+.app-aimp__field > .tt-seg {
+  justify-self: start;
+}
+.app-aimp__label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.app-aimp__inline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.app-aimp__bpm {
+  width: 4.5ch;
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: 700 16px/1 var(--font-mono);
+  text-align: center;
+}
+.app-aimp__bpm:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.app-aimp__unit {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  margin-right: var(--space-2);
+}
+.app-aimp__sens input[type='range'] {
+  flex: 1;
+  min-width: 120px;
+  accent-color: var(--primary);
+}
+.app-aimp__lanes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+.app-aimp__summary {
+  font-weight: 700;
+  color: var(--ink);
+}
+.app-aimp__summary.is-empty {
+  color: var(--danger);
+}
+.app-aimp__bar {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  overflow: hidden;
+}
+.app-aimp__bar span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+  transition: width 120ms linear;
+}
+@media (max-width: 520px) {
+  .app-aimp__row {
+    grid-template-columns: 1fr;
+  }
+}

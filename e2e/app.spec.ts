@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { SAMPLE_SHEETS } from '../src/data/presets';
+import { encodeWav, renderFixture } from '../src/transcribe/fixtures';
 
 /* A fresh browser context per test = a fresh IndexedDB and localStorage: every test starts on first run (samples seeded). */
 async function open(page: Page, prefs?: Record<string, unknown>): Promise<void> {
@@ -171,6 +173,85 @@ test.describe('sheets', () => {
     await page.locator('input[type=file]').setInputFiles(bad);
     await expect(page.locator('.tt-toast--danger')).toContainText('Only .taptap.json files');
     await expect(page.locator('.tt-scard')).toHaveCount(5);
+  });
+});
+
+test.describe('import audio', () => {
+  /* 8 bars of "Funk 16ths" (96 BPM) played by the synth kit, a little loose, over bass, pad and noise */
+  function recording(): string {
+    const funk = SAMPLE_SHEETS.find((x) => x.title === 'Funk 16ths')!;
+    const doc = { ...funk, bars: 8, repeats: [1, 2, 3, 4, 5, 6, 7] };
+    const sr = 22050;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'taptap-audio-'));
+    const file = path.join(dir, 'Funk loop.wav');
+    fs.writeFileSync(file, encodeWav(renderFixture(doc, sr, { humanise: true, band: 0.25 }), sr));
+    return file;
+  }
+
+  test('turns a recording into a draft sheet, saves it to Sheets, and “Save & open” opens the editor', async ({
+    page,
+  }) => {
+    const file = recording();
+    await open(page);
+    await page.click('[data-page="sheets"]');
+    await expect(page.locator('.tt-scard')).toHaveCount(4);
+
+    await page.getByRole('button', { name: 'Import audio' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Import audio' });
+    await dlg.getByTestId('audio-file').setInputFiles(file);
+    await expect(dlg.getByText('Funk loop')).toBeVisible();
+    await dlg.getByRole('button', { name: 'Analyse' }).click();
+    const summary = dlg.getByTestId('audio-summary');
+    await expect(summary).toContainText('96 BPM · 4/4', { timeout: 30_000 });
+    await expect(summary).toContainText('in 8 bars');
+    await dlg.getByRole('button', { name: 'Save to Sheets' }).click();
+    await expect(dlg).toBeHidden();
+    await expect(page.locator('.tt-toast--success')).toContainText('Saved to Sheets');
+    await expect(page.locator('.tt-scard')).toHaveCount(5);
+    await expect(page.locator('.tt-scard__link').first()).toHaveText('Funk loop (draft)');
+    await expect(page.locator('.tt-scard').first().locator('.tt-scard__meta')).toHaveText('96 BPM · 4/4 · 8 bars');
+    /* it stays after a reload (IndexedDB; the write is async, so wait for it first) */
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            new Promise<number>((res) => {
+              const r = indexedDB.open('taptap');
+              r.onsuccess = () => {
+                const q = r.result.transaction('sheets').objectStore('sheets').count();
+                q.onsuccess = () => res(q.result);
+              };
+            }),
+        ),
+      )
+      .toBe(5);
+    await page.reload();
+    await page.click('[data-page="sheets"]');
+    await expect(page.locator('.tt-scard__link').first()).toHaveText('Funk loop (draft)');
+
+    /* the same file again, "Save & open": a unique name, straight into the editor with the notes in place */
+    await page.getByRole('button', { name: 'Import audio' }).click();
+    await dlg.getByTestId('audio-file').setInputFiles(file);
+    await dlg.getByRole('button', { name: 'Analyse' }).click();
+    await expect(dlg.getByTestId('audio-summary')).toContainText('96 BPM', { timeout: 30_000 });
+    await dlg.getByRole('button', { name: 'Save & open' }).click();
+    await expect(page.locator('.tt-editor')).toBeVisible();
+    await expect(page.locator('.tt-editor__title')).toHaveValue('Funk loop (draft) (1)');
+    await expect(page.locator('.tt-pad.is-on').first()).toBeVisible();
+  });
+
+  test('Cancel on the review saves nothing', async ({ page }) => {
+    const file = recording();
+    await open(page);
+    await page.click('[data-page="sheets"]');
+    await page.getByRole('button', { name: 'Import audio' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Import audio' });
+    await dlg.getByTestId('audio-file').setInputFiles(file);
+    await dlg.getByRole('button', { name: 'Analyse' }).click();
+    await expect(dlg.getByTestId('audio-summary')).toBeVisible({ timeout: 30_000 });
+    await dlg.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dlg).toBeHidden();
+    await expect(page.locator('.tt-scard')).toHaveCount(4);
   });
 });
 

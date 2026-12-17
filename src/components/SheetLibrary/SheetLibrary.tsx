@@ -4,7 +4,8 @@ import { toBody } from '@/lib/portal';
 import { useControlled } from '@/hooks/useControlled';
 import { exportSheet, newId, sheetFromJson } from '@/data/sheetFile';
 import { t } from '@/i18n';
-import { type Lang, type Sheet } from '@/data/types';
+import { type Lang, type Sheet, type SheetData } from '@/data/types';
+import { AudioImport } from '../AudioImport/AudioImport';
 import { Button } from '../Button/Button';
 import { Dialog } from '../Dialog/Dialog';
 import { IconButton } from '../IconButton/IconButton';
@@ -49,6 +50,7 @@ export function SheetLibrary(props: SheetLibraryProps) {
   const [name, setName] = useState('');
   const [toast, setToast] = useState<ToastState | null>(null);
   const [restoreAsk, setRestoreAsk] = useState(false);
+  const [audioOpen, setAudioOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const toastT = useRef<ReturnType<typeof setTimeout>>();
   const now = (): string => new Date().toISOString();
@@ -93,6 +95,20 @@ export function SheetLibrary(props: SheetLibraryProps) {
     r.onerror = () => say({ tone: 'danger', title: c.errT, message: c.errM });
     r.readAsText(f);
   }
+  /* a draft from "Import audio": first in the library, under a name no other sheet has; opened if asked */
+  function saveAudio(doc: SheetData, openAfter: boolean): void {
+    const s: Sheet = {
+      ...doc,
+      id: newId(),
+      title: uniqueTitle(doc.title || c.untitled),
+      created: now(),
+      updated: now(),
+    };
+    update([s, ...sheets]);
+    setAudioOpen(false);
+    say({ tone: 'success', title: t(lang).audio.savedT, message: s.title });
+    if (openAfter) props.onOpen?.(s.id);
+  }
   function create(): void {
     if (props.onCreate) {
       props.onCreate();
@@ -130,6 +146,15 @@ export function SheetLibrary(props: SheetLibraryProps) {
                 { value: 'grid', icon: 'grid', label: c.grid },
               ]}
             />
+            <Button
+              variant="secondary"
+              icon="wave"
+              className="tt-lib__audio"
+              title={t(lang).audio.openTip}
+              onClick={() => setAudioOpen(true)}
+            >
+              {t(lang).audio.open}
+            </Button>
             <Button variant="secondary" icon="upload" onClick={() => fileRef.current?.click()}>
               {c.imp}
             </Button>
@@ -211,6 +236,13 @@ export function SheetLibrary(props: SheetLibraryProps) {
             props.inlineDialogs,
           )
         : null}
+      <AudioImport
+        open={audioOpen}
+        lang={lang}
+        inline={props.inlineDialogs}
+        onCancel={() => setAudioOpen(false)}
+        onSave={saveAudio}
+      />
       <Dialog
         open={!!del}
         tone="danger"
