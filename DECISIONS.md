@@ -235,6 +235,33 @@ that would close most of that gap — but every method that does it well is a tr
 "pure logic" rule excludes for now. Cymbals and toms are nearly never found on real kits (cymbal energy is taken by
 snare and hi-hat templates); a longer, separate check of how long a high-band sound rings is the next idea there.
 
+## Import audio, second tuning round (17 Dec 2026)
+
+The owner chose "pure DSP first, then decide on a model". To avoid tuning to the test, the 15 pop/rock tracks were
+split: 8 for tuning (alternate tracks in name order, `--set dev`), 7 held out (`--set test`). New measures: beat F
+and downbeat F (every bar start of the grid against the annotated downbeats, ±70 ms) — the earlier "bar 1 right"
+only looked at the first bar.
+
+| Change (full mix / drums only, pop/rock)                                                       | Hits F          | Snare F         | Downbeat F      |
+| ---------------------------------------------------------------------------------------------- | --------------- | --------------- | --------------- |
+| start of this round                                                                            | 0.66 / 0.82     | 0.55 / 0.84     | 0.56 / 0.66     |
+| "noise spread": a snare (1–6 kHz) or hi-hat (5–11 kHz) rise covering few bands counts for less | +0.01 dev       |                 |                 |
+| repetition prior on kick / snare / hi-hat steps (×0.85 … ×1.6 by how many bars share the step) |                 | 0.61 / 0.84     |                 |
+| harmonic change at the beat added to the bar-1 guess (weight 1; 3 hurt drum tracks)            |                 |                 | 0.63 / 0.66     |
+| **end of this round**                                                                          | **0.67 / 0.82** | **0.61 / 0.84** | **0.63 / 0.66** |
+
+Held out vs tuning half (full mix): hits F 0.68 vs 0.66 — no sign of fitting the tuning half.
+
+Tried and dropped: per-drum loudness scales (more false kicks and snares in mixes: 0.65 → 0.62), percussive
+(HPSS) patches instead of raw ones (cymbal recall up, snare down: 0.62), harmonic-series note templates for every
+semitone E1–E5 (no gain, ~40 % slower), a stronger repetition prior (×0.4 … ×1.8: same score on MDB but it erased
+fills and ghost notes on the synth kit's "Kit showcase"), and a crash detector from high-band rise, sustain and
+centroid (no feature separates MDB's crashes from hi-hats).
+
+**Where pure DSP stands**: about 0.67 on full mixes, against about 0.87 published for a trained model (ADTOF) on
+MDB Drums. Kick is solid, snare and hi-hat are right about two times in three, toms and cymbals are not found, and
+bar starts are right about two times in three. The next step, by the owner's plan, is to decide on a model.
+
 ## Code structure
 
 - `src/audio/` splits the bundle's audio into context + warm-up, clock, click sets, voice counts (URL-loaded with

@@ -2,7 +2,7 @@
    Worker and in the unit tests alike. Turning the result into a sheet (with the review's choices) is quantize.ts. */
 import { detectDrums, type DrumHit } from './detect';
 import { percussive, spectrogram, SR } from './dsp';
-import { estimateTempo, fitGrid, novelty } from './rhythm';
+import { estimateTempo, fitGrid, harmonicChange, novelty } from './rhythm';
 
 export interface Analysis {
   /** seconds analysed */
@@ -14,6 +14,8 @@ export interface Analysis {
   /** beat times in seconds (one tempo, following small drifts) */
   beats: number[];
   hits: DrumHit[];
+  /** harmonic change over time (see rhythm.ts), for telling beat 1 from beat 3 */
+  harm?: { fps: number; values: Float32Array };
 }
 
 export type Progress = (stage: 'spectrum' | 'separate' | 'tempo' | 'drums', p: number) => void;
@@ -26,5 +28,6 @@ export function analyze(samples: Float32Array, onProgress?: Progress): Analysis 
   const tempo = estimateTempo(nov, perc.fps);
   const beats = fitGrid(nov, perc.fps, tempo.bpm).map((f) => f / perc.fps);
   const hits = detectDrums(perc, spec, (p) => onProgress?.('drums', p));
-  return { duration: samples.length / SR, bpm: tempo.bpm, candidates: tempo.candidates, beats, hits };
+  const harm = harmonicChange(spec, perc);
+  return { duration: samples.length / SR, bpm: tempo.bpm, candidates: tempo.candidates, beats, hits, harm };
 }

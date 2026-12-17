@@ -209,3 +209,45 @@ export function fitGrid(nov: Float32Array, fps: number, bpm: number): number[] {
   while (z >= a && !active(out[z]!)) z--;
   return out.slice(a, z + 1);
 }
+
+/**
+ * How much the harmony changes around each moment: the sustained (non-drum) part of the spectrum, 60–2500 Hz,
+ * averaged over the 0.35 s before and after, and the difference between the two. Chords tend to change on the first
+ * beat of a bar, which helps tell beat 1 from beat 3 when kick and snare look the same on both. Downsampled by 4.
+ */
+export function harmonicChange(raw: Spec, perc: Spec): { fps: number; values: Float32Array } {
+  const { frames, bands, data, centres, fps } = raw;
+  const sel: number[] = [];
+  for (let b = 0; b < bands; b++) if (centres[b]! >= 60 && centres[b]! < 2500) sel.push(b);
+  const nb = sel.length;
+  const g = 100 / (maxOf(data) || 1);
+  /* cumulative sums per band of log-compressed harmonic energy */
+  const cum = new Float64Array((frames + 1) * nb);
+  for (let t = 0; t < frames; t++) {
+    for (let j = 0; j < nb; j++) {
+      const b = sel[j]!;
+      const h = Math.max(0, data[t * bands + b]! - perc.data[t * bands + b]!);
+      cum[(t + 1) * nb + j] = cum[t * nb + j]! + Math.log1p(g * h);
+    }
+  }
+  const w = Math.max(2, Math.round(0.35 * fps));
+  const step = 4;
+  const n = Math.floor(frames / step);
+  const values = new Float32Array(n);
+  for (let k = 0; k < n; k++) {
+    const t = k * step;
+    const a0 = Math.max(0, t - w);
+    const a1 = Math.min(frames, t + w);
+    if (t - a0 < 2 || a1 - t < 2) continue;
+    let diff = 0;
+    let tot = 0;
+    for (let j = 0; j < nb; j++) {
+      const before = (cum[t * nb + j]! - cum[a0 * nb + j]!) / (t - a0);
+      const after = (cum[a1 * nb + j]! - cum[t * nb + j]!) / (a1 - t);
+      diff += Math.abs(after - before);
+      tot += after + before;
+    }
+    values[k] = tot > 0 ? diff / tot : 0;
+  }
+  return { fps: fps / step, values };
+}

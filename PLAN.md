@@ -78,3 +78,10 @@ nothing pushed or deployed (see `PUBLISH.md`).
 - [ ] GMD / E-GMD / ENST-Drums loaders (hosts blocked in the build environment)
 - [ ] A personal test set of chart songs: sheets written by ear in tap&tap + bar-1 time, scored at sheet level
 - [ ] Cymbals and toms on real kits; play the original audio with the sheet for checking by ear
+
+## Phase 8 — second tuning round, pure DSP (Dec 2026)
+
+- [x] Dev / held-out split of the MDB pop/rock tracks; beat F and downbeat F in the report
+- [x] Noise-spread check for snare and hi-hat, repetition prior (kick / snare / hi-hat), harmonic change in the
+      bar-1 guess — full mix 0.66 → 0.67 (snare 0.55 → 0.61, downbeat F 0.56 → 0.63)
+- [ ] Decide on a model (drum separation or a transcription model in the browser) — the DSP route is at its ceiling

@@ -70,11 +70,14 @@ All of it is deterministic TypeScript in `src/transcribe/` (no training, no mode
    retuned and damped variants of kick, snare and hi-hat, and "not a drum" templates (a note that starts and holds)
    that take the energy of guitars, keys and voices. A second pass adds kick, snare and hi-hat templates learned from
    the recording itself (the onsets where each clearly played alone). Each drum's share, measured in "normal hits",
-   decides whether it was played; toms and cymbals must stand out more, and a share that is only bleed from a louder
-   drum at the same moment (a kick in the snare and toms, anything in the cymbals) is dropped.
-5. **Sheet** — every hit goes to the nearest 1/16 within its beat; bar 1 is the beat with most kick and crash and
-   least snare; the loudest and softest notes of a lane become accents and ghost notes; a hi-hat that keeps ringing is
-   written open.
+   decides whether it was played; toms and cymbals must stand out more, a share that is only bleed from a louder
+   drum at the same moment is dropped, and a snare or hi-hat whose rise covers only a few bands (a note, not a
+   drum's noise) counts for less.
+5. **Sheet** — every hit goes to the nearest 1/16 within its beat. A light repetition prior then favours kick,
+   snare and hi-hat hits on steps where that drum plays in most bars (drum parts repeat; a masked snare on the
+   backbeat is kept, a stray note elsewhere is dropped). Bar 1 is the beat with most kick and crash, least snare and
+   the most harmonic change (chords tend to change on beat 1); the loudest and softest notes of a lane become
+   accents and ghost notes; a hi-hat that keeps ringing is written open.
 
 ### How well it works
 
@@ -82,10 +85,10 @@ Measured on **MDB Drums** (23 real recordings from MedleyDB with annotated drum 
 CC BY-NC-SA 4.0, not included — clone https://github.com/CarlSouthall/MDBDrums and run
 `npm run eval:transcribe -- --mdb "<path>/MDB Drums"`). F-measure of the hits (±50 ms) at the default sensitivity:
 
-| MDB Drums, 15 pop / rock tracks | All hits | Kick | Snare | Hi-hat | Toms | Cymbals | Tempo right (×2/÷2 allowed) | Bar 1 right |
-| ------------------------------- | -------- | ---- | ----- | ------ | ---- | ------- | --------------------------- | ----------- |
-| drums only                      | 0.82     | 0.97 | 0.84  | 0.78   | 0.04 | 0.02    | 93 % (100 %)                | 67 %        |
-| full mix (band + vocals)        | 0.66     | 0.87 | 0.55  | 0.67   | 0.02 | 0.07    | 80 % (93 %)                 | 53 %        |
+| MDB Drums, 15 pop / rock tracks | All hits | Kick | Snare | Hi-hat | Toms | Cymbals | Tempo right (×2/÷2 allowed) | Bar starts right (F) |
+| ------------------------------- | -------- | ---- | ----- | ------ | ---- | ------- | --------------------------- | -------------------- |
+| drums only                      | 0.82     | 0.97 | 0.84  | 0.79   | 0.04 | 0.02    | 93 % (100 %)                | 0.66                 |
+| full mix (band + vocals)        | 0.67     | 0.84 | 0.61  | 0.66   | 0.02 | 0.07    | 80 % (93 %)                 | 0.63                 |
 
 Jazz (swing, brushes) is much lower (0.35 full mix) — a straight 1/16 grid does not fit it. On the app's own synth
 kit the four sample sheets come back with 0.84–0.97 (clean) and 0.80–0.95 (over a backing band). In short: kick,

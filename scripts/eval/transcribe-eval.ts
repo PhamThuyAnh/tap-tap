@@ -14,7 +14,7 @@ import path from 'node:path';
 import { analyze, type Analysis } from '../../src/transcribe/analyze';
 import { type DrumClass } from '../../src/transcribe/detect';
 import { scoreOnsets, type OnsetScore, type TimedOnset } from '../../src/transcribe/evaluate';
-import { CLASS_FACTOR, defaultReview, toSheet } from '../../src/transcribe/quantize';
+import { defaultReview, toSheet } from '../../src/transcribe/quantize';
 import { type Meter } from '../../src/data/types';
 import { readWav, toAnalysisRate } from './wav';
 
@@ -30,8 +30,10 @@ if (!ROOT || !fs.existsSync(ROOT)) {
 }
 const MIXES = arg('mix', 'both') === 'both' ? ['full_mix', 'drum_only'] : [arg('mix')];
 const ONLY = arg('only') ? arg('only').split(',') : null;
-/* --set pop: leave the jazz tracks out (quicker runs while tuning) */
-const POP_ONLY = arg('set') === 'pop';
+/* --set pop: leave the jazz tracks out; --set dev / test: the tuning half / the held-out half of the pop tracks
+   (alternate tracks in name order), so a change is chosen on one half and confirmed on the other */
+const SET = arg('set');
+const POP_ONLY = SET === 'pop' || SET === 'dev' || SET === 'test';
 const OUT = arg('out', 'eval-report');
 
 /* the genres closest to the app's target (pop, rock, dance) vs jazz (swing, brushes: known not to fit a straight grid) */
@@ -104,14 +106,16 @@ interface TrackResult {
   tempo2: boolean;
   bar1: boolean;
   onBeat: boolean;
+  /** F of the grid's beats and bar starts against the annotated beats and downbeats (±70 ms) */
+  beatF: number;
+  downbeatF: number;
   hits: { classes: Record<string, OnsetScore>; all: OnsetScore };
   sweep: Record<string, { tp: number; fp: number; fn: number }>;
 }
 
-function estimated(a: Analysis, sensitivity: number): TimedOnset[] {
-  return a.hits
-    .filter((h) => h.strength >= sensitivity * (CLASS_FACTOR[h.cls] ?? 1))
-    .map((h) => ({ t: h.t, cls: OURS[h.cls] }));
+/* the hits the sheet would get: after the sensitivity, the repetition prior and the lane switches */
+function estimated(a: Analysis, review: ReturnType<typeof defaultReview>, sensitivity: number): TimedOnset[] {
+  return toSheet(a, { ...review, sensitivity }, 'x').hits.map((h) => ({ t: h.t, cls: OURS[h.cls] }));
 }
 
 const tracks = fs
@@ -119,7 +123,8 @@ const tracks = fs
   .map((f) => f.replace(/_subclass\.txt$/, ''))
   .filter((n) => !ONLY || ONLY.some((o) => n.includes(o)))
   .filter((n) => !POP_ONLY || !JAZZ.has(n.replace('MusicDelta_', '')))
-  .sort();
+  .sort()
+  .filter((_, i) => (SET === 'dev' ? i % 2 === 0 : SET === 'test' ? i % 2 === 1 : true));
 
 const SWEEP = [0.03, 0.06, 0.1, 0.15, 0.2, 0.3];
 const results: TrackResult[] = [];
@@ -156,10 +161,26 @@ for (const mix of MIXES) {
     const bpm = r.doc.bpm;
     const near = (v: number, w: number): boolean => Math.abs(v - w) / w <= 0.04;
     const downbeats = beats.filter((b) => b.pos === 1).map((b) => b.t);
-    const hits = scoreOnsets(ref, estimated(a, review.sensitivity), 0.05, ignore);
+    const inSong = (t: number): boolean => t >= beats[0]!.t - 0.1 && t <= beats[beats.length - 1]!.t + 0.1;
+    const beatF = scoreOnsets(
+      beats.map((b) => ({ t: b.t, cls: 'b' })),
+      r.beats.filter(inSong).map((t) => ({ t, cls: 'b' })),
+      0.07,
+    ).all.f;
+    const downbeatF = scoreOnsets(
+      downbeats.map((t) => ({ t, cls: 'd' })),
+      r.barStarts.filter(inSong).map((t) => ({ t, cls: 'd' })),
+      0.07,
+    ).all.f;
+    const hits = scoreOnsets(
+      ref,
+      r.hits.map((h) => ({ t: h.t, cls: OURS[h.cls] })),
+      0.05,
+      ignore,
+    );
     const sweep: TrackResult['sweep'] = {};
     for (const s of SWEEP) {
-      const sc = scoreOnsets(ref, estimated(a, s), 0.05, ignore).all;
+      const sc = scoreOnsets(ref, estimated(a, review, s), 0.05, ignore).all;
       sweep[String(s)] = { tp: sc.tp, fp: sc.fp, fn: sc.fn };
     }
     const res: TrackResult = {
@@ -174,6 +195,8 @@ for (const mix of MIXES) {
       tempo2: [1, 2, 0.5, 3, 1 / 3].some((k) => near(bpm, refBpm * k)),
       bar1: downbeats.some((d) => Math.abs(d - r.start) < 0.07),
       onBeat: beats.some((b) => Math.abs(b.t - r.start) < 0.07),
+      beatF,
+      downbeatF,
       hits,
       sweep,
     };
@@ -233,7 +256,8 @@ for (const mix of MIXES) {
     lines.push(
       `| ${mix} · ${label} | ${list.length} | ${p.all.f.toFixed(2)} | ${p.all.precision.toFixed(2)} | ${p.all.recall.toFixed(2)} | ` +
         CLASSES.map((c) => p.classes[c]!.f.toFixed(2)).join(' | ') +
-        ` | ${pct(list.filter((r) => r.tempo1).length, list.length)} | ${pct(list.filter((r) => r.tempo2).length, list.length)} | ${pct(list.filter((r) => r.bar1).length, list.length)} |`,
+        ` | ${pct(list.filter((r) => r.tempo1).length, list.length)} | ${pct(list.filter((r) => r.tempo2).length, list.length)} | ${pct(list.filter((r) => r.bar1).length, list.length)}` +
+        ` | ${(list.reduce((x, r) => x + r.beatF, 0) / list.length).toFixed(2)} | ${(list.reduce((x, r) => x + r.downbeatF, 0) / list.length).toFixed(2)} |`,
     );
   }
 }

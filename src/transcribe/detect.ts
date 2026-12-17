@@ -122,6 +122,25 @@ export interface DrumHit {
   level: number;
   /** hi-hat only: it keeps ringing (open) */
   open?: boolean;
+  /** share of the 1–6 kHz (snare) or 5–11 kHz (hi-hat) bands the hit's rise covers: high for a drum's noise, low for
+      a note */
+  flat?: number;
+}
+
+/** How much of the lo–hi Hz range the hit's rise covers (share of bands rising by at least 15 % of the strongest
+    one, first three frames): a drum's noise burst covers most of it, a note's partials only a few bands. */
+export function spread(p: Float32Array, centres: Float32Array, lo: number, hi: number): number {
+  const B = centres.length;
+  const v: number[] = [];
+  for (let b = 0; b < B; b++) {
+    if (centres[b]! < lo || centres[b]! >= hi) continue;
+    let x = 0;
+    for (let k = 1; k <= 3; k++) x += p[k * B + b]!;
+    v.push(x);
+  }
+  const m = Math.max(0, ...v);
+  if (!m) return 0;
+  return v.filter((x) => x >= 0.15 * m).length / v.length;
 }
 
 /** A drum must reach this share of the loudest of the listed drums at its onset to count: a kick spills into the
@@ -150,6 +169,9 @@ export function onsetFrames(perc: Spec): number[] {
   for (const t of all) if (!out.length || t - out[out.length - 1]! > 2) out.push(t);
   return out;
 }
+
+/** The share of its noise band a snare / hi-hat rise should cover (see `spread`); less scales its strength down. */
+const NOISE_SPREAD: Partial<Record<DrumClass, number>> = { snare: 0.35, hihat: 0.75 };
 
 /** Hits weaker than this never leave the analysis (the slider can only go this low). */
 export const MIN_STRENGTH = 0.03;
@@ -275,7 +297,22 @@ export function detectDrums(perc: Spec, raw: Spec, onProgress?: (p: number) => v
          the crash band) is not a hit of its own */
       const bleed = BLEED[cls];
       if (bleed && level < bleed[0] * Math.max(0, ...bleed[1].map((o) => m.get(o) ?? 0))) continue;
-      const hit: DrumHit = { t: t / perc.fps, cls, strength, level };
+      const hit: DrumHit = {
+        t: t / perc.fps,
+        cls,
+        strength,
+        level,
+        flat:
+          cls === 'hihat'
+            ? spread(patches[i]!, raw.centres, 5000, 11000)
+            : spread(patches[i]!, raw.centres, 1000, 6000),
+      };
+      /* a snare or hi-hat whose rise covers only a few bands is more likely a note (guitar, keys, voice): weaker */
+      const need = NOISE_SPREAD[cls];
+      if (need && hit.flat! < need) {
+        hit.strength *= hit.flat! / need;
+        if (hit.strength < MIN_STRENGTH) continue;
+      }
       if (cls === 'hihat') {
         let peak = 0;
         for (let k = t; k <= t + 2; k++) peak = Math.max(peak, hiAt(k));

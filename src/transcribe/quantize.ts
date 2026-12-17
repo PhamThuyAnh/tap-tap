@@ -3,7 +3,7 @@
 import { clampBpm, meterGrid } from '../data/lanes';
 import { type DrumMarks, type DrumPattern, type Meter, type SheetData } from '../data/types';
 import { type Analysis } from './analyze';
-import { DRUM_CLASSES, type DrumClass, type DrumHit } from './detect';
+import { DRUM_CLASSES, MIN_STRENGTH, type DrumClass, type DrumHit } from './detect';
 
 /** The most bars a transcription writes (the editor stays responsive; longer songs: pick a section). */
 export const MAX_BARS = 64;
@@ -92,10 +92,15 @@ const near = (hits: DrumHit[], cls: DrumClass, t: number): number => {
   return s;
 };
 /** Which beat (0 … beatsPerBar−1) starts the bars: the phase with the most kick and crash and the least snare, with a
-    nudge towards the beat of the first clear hit (songs tend to start on bar 1). */
-export function guessDownbeat(hits: DrumHit[], beats: number[], beatsPerBar: number): number {
-  let best = 0;
-  let bestScore = -Infinity;
+    nudge towards the beat of the first clear hit (songs tend to start on bar 1) and towards the beats where the
+    harmony changes (chords tend to change on beat 1). */
+const HARM_WEIGHT = 1;
+export function guessDownbeat(
+  hits: DrumHit[],
+  beats: number[],
+  beatsPerBar: number,
+  harm?: { fps: number; values: Float32Array },
+): number {
   const first = hits.find((h) => h.strength >= 0.5 && (h.cls === 'kick' || h.cls === 'crash' || h.cls === 'snare'));
   let firstBeat = -1;
   if (first) {
@@ -109,14 +114,28 @@ export function guessDownbeat(hits: DrumHit[], beats: number[], beatsPerBar: num
   }
   const kicks = hits.filter((h) => h.cls === 'kick').map((h) => h.strength);
   const bonus = 1.5 * (median(kicks) || 1);
+  const drums: number[] = [];
+  const chords: number[] = [];
   for (let ph = 0; ph < beatsPerBar; ph++) {
     let s = firstBeat >= 0 && firstBeat % beatsPerBar === ph ? bonus : 0;
+    let h = 0;
     for (let i = ph; i < beats.length; i += beatsPerBar) {
       const t = beats[i]!;
       s += near(hits, 'kick', t) + 0.5 * near(hits, 'crash', t) - 0.5 * near(hits, 'snare', t);
+      if (harm) h += harm.values[Math.round(t * harm.fps)] ?? 0;
     }
-    if (s > bestScore + 1e-9) {
-      bestScore = s;
+    drums.push(s);
+    chords.push(h);
+  }
+  /* both cues as deviations from their own average over the phases, so neither scale dominates by accident */
+  const dScale = drums.reduce((a, v) => a + Math.abs(v), 0) / beatsPerBar || 1;
+  const hMean = chords.reduce((a, v) => a + v, 0) / beatsPerBar || 1;
+  let best = 0;
+  let bestScore = -Infinity;
+  for (let ph = 0; ph < beatsPerBar; ph++) {
+    const score = drums[ph]! / dScale + HARM_WEIGHT * (chords[ph]! / hMean - 1);
+    if (score > bestScore + 1e-9) {
+      bestScore = score;
       best = ph;
     }
   }
@@ -133,42 +152,52 @@ export interface Transcription {
   start: number;
   /** beat (0-based in the bar) the guess picked, before the user's shift */
   downbeat: number;
+  /** the hits written (after the sensitivity, the repetition prior and the lane switches), for evaluation */
+  hits: DrumHit[];
+  /** beat times and bar-start times of the grid the sheet was written on (seconds), for evaluation */
+  beats: number[];
+  barStarts: number[];
 }
 
 const GHOST_LANES = new Set<string>(['snare', 'tom1', 'tom2', 'floor']);
 
 /** Writes the hits into a sheet with the review's choices. */
+/* Repetition prior: a drum part repeats bar after bar, so a hit on a step where that drum plays in most bars is
+   more likely real (and a masked one worth keeping), and a lone hit on a step it never otherwise plays is more likely
+   a stray note. Strength is scaled between REP_LO (never elsewhere) and REP_LO + REP_SPAN (every bar). */
+const REP_LO = 0.85;
+const REP_SPAN = 0.75;
+/** fewer bars than this: no prior (nothing to compare with) */
+const REP_MIN_BARS = 4;
+const REPEATING = new Set<DrumClass>(['kick', 'snare', 'hihat']);
+
 export function toSheet(a: Analysis, o: ReviewOptions, title: string): Transcription {
   const g = meterGrid(o.meter);
   const B = g.beats;
   const spb = g.spb;
   const perBar = B * spb;
   const grid = beatGrid(a, o);
-  const kept = a.hits.filter((h) => h.strength >= o.sensitivity * (CLASS_FACTOR[h.cls] ?? 1));
-  const found: Partial<Record<DrumClass, number>> = {};
-  for (const h of kept) found[h.cls] = (found[h.cls] || 0) + 1;
-  const use = kept.filter((h) => o.lanes[h.cls]);
+  const need = (h: DrumHit): number => o.sensitivity * (CLASS_FACTOR[h.cls] ?? 1);
+  const base = a.hits.filter((h) => h.strength >= need(h));
+  const baseUse = base.filter((h) => o.lanes[h.cls]);
 
   /* B extrapolated beats before the first one, so a pickup before bar 1 has somewhere to go */
   const p0 = grid.length > 1 ? grid[1]! - grid[0]! : 0.5;
   const ext = Array.from({ length: B }, (_, i) => grid[0]! - (B - i) * p0).concat(grid);
-  const downbeat = guessDownbeat(kept, grid, B);
+  const downbeat = guessDownbeat(base, grid, B, a.harm);
   const phase = (((downbeat + o.shift) % B) + B) % B;
   /* bar 1: the last downbeat at or before the first clear drum hit (weak noise before the music is ignored) */
   const half = p0 / spb / 2;
-  const clear = use.find((h) => h.strength >= Math.max(0.5, o.sensitivity));
-  const first = clear ? clear.t : (use[0]?.t ?? grid[0]!);
+  const clear = baseUse.find((h) => h.strength >= Math.max(0.5, o.sensitivity));
+  const first = clear ? clear.t : (baseUse[0]?.t ?? grid[0]!);
   let start = B + phase;
   while (start - B >= 0 && ext[start]! - half > first) start -= B;
   while (start + B < ext.length && ext[start + B]! - half <= first) start += B;
   const t0 = ext[start]!;
 
-  /* nearest 1/16 step of each hit (within its beat, so tempo drift is followed) */
-  type Note = { level: number; open: boolean };
-  const notes = new Map<string, Note>();
-  let maxStep = -1;
+  /* nearest 1/16 step of each hit (within its beat, so tempo drift is followed); hits arrive sorted by time */
   let j = 0;
-  for (const h of use) {
+  const stepOf = (h: DrumHit): number => {
     while (j + 1 < ext.length && ext[j + 1]! - (ext[j + 1]! - ext[j]!) / spb / 2 <= h.t) j++;
     const len = (ext[j + 1] ?? ext[j]! + p0) - ext[j]!;
     let beat = j;
@@ -177,9 +206,45 @@ export function toSheet(a: Analysis, o: ReviewOptions, title: string): Transcrip
       beat++;
       k -= spb;
     }
-    if (k < 0) continue;
-    const step = (beat - start) * spb + k;
-    if (step < 0 || step >= MAX_BARS * perBar) continue;
+    return k < 0 ? -1 : (beat - start) * spb + k;
+  };
+  const placed = a.hits
+    .filter((h) => h.strength >= MIN_STRENGTH)
+    .map((h) => ({ h, step: stepOf(h) }))
+    .filter((x) => x.step >= 0 && x.step < MAX_BARS * perBar);
+
+  /* the prior: in how many bars does this drum play on this step (counting hits that pass on their own)? */
+  const present = new Map<string, Set<number>>();
+  let lastBar = 0;
+  for (const x of placed) {
+    if (x.h.strength < need(x.h)) continue;
+    const bar = Math.floor(x.step / perBar);
+    lastBar = Math.max(lastBar, bar);
+    const key = x.h.cls + ':' + (x.step % perBar);
+    (present.get(key) || present.set(key, new Set()).get(key)!).add(bar);
+  }
+  const nBars = lastBar + 1;
+  const kept: Array<{ h: DrumHit; step: number }> = [];
+  for (const x of placed) {
+    let strength = x.h.strength;
+    /* only kick, snare and hi-hat play a repeating part; toms and crashes mark fills and section changes, so a rare
+       one is not a stray */
+    if (nBars >= REP_MIN_BARS && REPEATING.has(x.h.cls)) {
+      const c = (present.get(x.h.cls + ':' + (x.step % perBar))?.size ?? 0) / nBars;
+      strength *= REP_LO + REP_SPAN * Math.min(1, c);
+    }
+    if (strength >= need(x.h)) kept.push({ h: { ...x.h, strength }, step: x.step });
+  }
+  const found: Partial<Record<DrumClass, number>> = {};
+  for (const x of kept) found[x.h.cls] = (found[x.h.cls] || 0) + 1;
+
+  type Note = { level: number; open: boolean };
+  const notes = new Map<string, Note>();
+  let maxStep = -1;
+  const written: DrumHit[] = [];
+  for (const { h, step } of kept) {
+    if (!o.lanes[h.cls]) continue;
+    written.push(h);
     const key = h.cls + ':' + step;
     const prev = notes.get(key);
     if (!prev || prev.level < h.level) notes.set(key, { level: h.level, open: !!h.open || !!prev?.open });
@@ -222,5 +287,8 @@ export function toSheet(a: Analysis, o: ReviewOptions, title: string): Transcrip
     found,
     start: t0,
     downbeat,
+    hits: written,
+    beats: ext,
+    barStarts: ext.filter((_, i) => i >= start % B && (i - start) % B === 0),
   };
 }
