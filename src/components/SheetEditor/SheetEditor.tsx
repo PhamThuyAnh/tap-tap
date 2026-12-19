@@ -1250,8 +1250,22 @@ export function SheetEditor(props: SheetEditorProps) {
   const pin: PanelOpt = { cls: 'is-pinned', style: { height: TH + 'px' } };
   let bodyKids: ReactNode[] = [];
   let tpl: { areas: string; cols: string; rows: string } = { areas: '"x"', cols: '1fr', rows: 'auto' };
-  const bottomRail = !P && mode !== 'tri' && mode !== 'read';
+  /* folded pads leave a rail: right under the drum kit, as wide as the kit, when the kit is shown;
+     otherwise a strip across the bottom of the page */
+  const padsRail = !P && mode !== 'tri' && mode !== 'read';
+  const bottomRail = padsRail && !K;
   const bottomH = bottomRail ? RAIL + 12 : 0;
+  /* the drum kit with the folded pads' rail under it: one column of the pinned height */
+  const kitCol = (area: string, pinned: boolean): ReactNode => (
+    <div
+      key="kitcol"
+      className={cx('tt-editor__kitcol', pinned && 'is-pinned')}
+      style={{ gridArea: area, height: TH + 'px' }}
+    >
+      {kitPanel()}
+      {rail('grid', undefined, 'tt-rail--under')}
+    </div>
+  );
   if (mode === 'tri') {
     /* two screens: slots a | b fill the window under the head; slot c is its own screen below (the page snaps between them) */
     const bySlot: Record<EditorPanel, (area: string, opt?: PanelOpt) => ReactNode> = {
@@ -1275,10 +1289,10 @@ export function SheetEditor(props: SheetEditorProps) {
     bodyKids = [
       !S ? rail('staff', 'rl', 'is-pinned') : null,
       S
-        ? staffPanel('x', { cls: 'is-flow', style: { minHeight: TH - bottomH + 'px' } })
-        : padsPanel('x', { cls: 'is-flow', style: { minHeight: TH - bottomH + 'px' } }),
-      splitter('x', 'sx', undefined, { height: TH - bottomH + 'px' }),
-      kitPanel('k', { cls: 'is-pinned', style: { height: TH - bottomH + 'px' } }),
+        ? staffPanel('x', { cls: 'is-flow', style: { minHeight: TH + 'px' } })
+        : padsPanel('x', { cls: 'is-flow', style: { minHeight: TH + 'px' } }),
+      splitter('x', 'sx', undefined, { height: TH + 'px' }),
+      padsRail ? kitCol('k', true) : kitPanel('k', { cls: 'is-pinned', style: { height: TH + 'px' } }),
     ];
   } else if (mode === 'sp') {
     tpl = {
@@ -1306,8 +1320,8 @@ export function SheetEditor(props: SheetEditorProps) {
       rail('kit', 'rr', 'is-pinned'),
     ];
   } else if (mode === 'kit') {
-    tpl = { areas: '"rl k"', cols: RAIL + 'px minmax(0, 1fr)', rows: TH - bottomH + 'px' };
-    bodyKids = [rail('staff', 'rl'), kitPanel('k')];
+    tpl = { areas: '"rl k"', cols: RAIL + 'px minmax(0, 1fr)', rows: TH + 'px' };
+    bodyKids = [rail('staff', 'rl'), kitCol('k', false)];
   } else if (mode === 'none') {
     tpl = { areas: '"rl m rr"', cols: RAIL + 'px minmax(0, 1fr) ' + RAIL + 'px', rows: TH - bottomH + 'px' };
     bodyKids = [

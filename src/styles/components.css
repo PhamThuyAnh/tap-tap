@@ -639,6 +639,10 @@ input, textarea { caret-color: var(--primary-text); }
 .tt-editor__card:hover, .tt-editor__card:focus-within { z-index: 2; }
 .tt-editor__bottomrail { position: sticky; bottom: 0; z-index: 5; }
 .tt-editor__bottomrail .tt-rail { width: 100%; height: 44px; }
+/* with the drum kit shown, the folded pads' rail sits right under the kit, as wide as the kit (not a strip across the page) */
+.tt-editor__kitcol { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 12px; min-width: 0; box-sizing: border-box; }
+.tt-editor__kitcol.is-pinned { position: sticky; top: var(--stick-top, 0px); align-self: start; }
+.tt-editor__kitcol > .tt-rail { height: calc(44px / var(--u, 1)); }
 /* section snapping on the page when sections run down it */
 .tt-app__page:has(.tt-editor.is-flow) { scroll-snap-type: y mandatory; }
 .tt-editor.is-flow:not(.is-tri) .tt-staff__svg, .tt-editor.is-flow:not(.is-tri) .tt-grid { scroll-snap-align: start; }

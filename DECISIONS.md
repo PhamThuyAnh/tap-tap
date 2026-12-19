@@ -479,6 +479,21 @@ The owner asked whether the 120 s limit could go. What it protected, measured be
   proposed after decoding is the whole file, up to the limit, instead of its first 60 s. The two constants remain
   as the guard for memory on small devices and can be raised again.
 
+## The folded pads' rail sits under the drum kit (19 Dec 2026)
+
+Each section folds toward its own edge and leaves a rail there: staff to the left, drum kit to the right, pads
+downward. The pads' rail was a sticky strip across the whole bottom of the page, even with the staff on the left
+and the kit on the right; the owner wanted it under the drum kit, as wide as the kit. Now, when the kit is shown
+(staff + kit, or the kit alone), the kit card and the rail share one column of the pinned height
+(`.tt-editor__kitcol`: the kit, a 12 px gap, the 44 px rail; sticky as the kit card was), so the kit card is 56 px
+shorter than the column and the staff's minimum height and the splitter are the full pinned height again. With no
+kit on screen (staff alone, or nothing) the strip across the bottom stays: there is nothing to line up under. The
+rail's height is written `44px / var(--u)` because rails are drawn at the UI scale (`zoom`), like the pinned rails'
+offsets. Checked in the browser at 1760×1030 (UI scale 1.14) and 1280×760 (0.85): the rail's edges match the kit
+card's, it stays put while the staff scrolls, clicking it brings the pads back (git-ignored
+`e2e/.screenshots/railkit.mjs`; it clicks through the DOM, because Playwright's own click scrolls a button near the
+bottom edge into view and drags the page track sideways, which a user's click never does).
+
 ## Code structure
 
 - `src/audio/` splits the bundle's audio into context + warm-up, clock, click sets, voice counts (URL-loaded with
