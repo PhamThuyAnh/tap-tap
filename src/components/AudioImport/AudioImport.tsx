@@ -4,7 +4,7 @@ import { t } from '@/i18n';
 import { BPM_MAX, BPM_MIN } from '@/data/lanes';
 import { type Lang, type Meter, type SheetData } from '@/data/types';
 import { type Analysis } from '@/transcribe/analyze';
-import { canTranscribe, decodeFile, MAX_SECTION, transcribe, type Job } from '@/transcribe/client';
+import { canTranscribe, decodeFile, loadModel, MAX_SECTION, transcribe, type Job } from '@/transcribe/client';
 import { DRUM_CLASSES, MIN_STRENGTH, type DrumClass } from '@/transcribe/detect';
 import { defaultReview, IMPORT_METERS, toSheet, type ReviewOptions } from '@/transcribe/quantize';
 import { Button } from '../Button/Button';
@@ -86,6 +86,8 @@ export function AudioImport({ lang = 'en', onSave, className }: AudioImportProps
     setError(null);
     setStep('reading');
     setName(f.name.replace(/\.[^.]+$/, '') || f.name);
+    /* the drum model (1.8 MB) starts downloading now, while the file is decoded and the part chosen */
+    loadModel().catch(() => undefined);
     decodeFile(f).then(
       (b) => {
         setBuf(b);

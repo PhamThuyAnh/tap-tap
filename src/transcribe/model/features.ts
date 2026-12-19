@@ -88,7 +88,13 @@ export function sampleRange(from: number, to: number): [number, number] {
  * Frames [from, to) of the model input for a mono signal at MODEL_SR (outside the signal: silence). `x` may be a
  * slice of the track starting at sample `sampleOffset`.
  */
-export function modelFeatures(x: Float32Array, from = 0, to = frameCount(x.length), sampleOffset = 0): ModelInput {
+export function modelFeatures(
+  x: Float32Array,
+  from = 0,
+  to = frameCount(x.length),
+  sampleOffset = 0,
+  onProgress?: (p: number) => void,
+): ModelInput {
   const fb = filterbank();
   const bins = fb.weights.length;
   if (!WIN) {
@@ -121,6 +127,7 @@ export function modelFeatures(x: Float32Array, from = 0, to = frameCount(x.lengt
   };
   /* two real frames per complex FFT: z = a + i·b, then A[k] = (Z[k] + conj Z[N-k]) / 2, B[k] = (Z[k] - conj Z[N-k]) / 2i */
   for (let r = 0; r < frames; r += 2) {
+    if (onProgress && (r & 255) === 0) onProgress(r / frames);
     fill(re, from + r);
     if (r + 1 < frames) fill(im, from + r + 1);
     else im.fill(0);

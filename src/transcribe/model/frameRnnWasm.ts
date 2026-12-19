@@ -2,7 +2,7 @@
    TypeScript version, identical output to ~1e-6. All buffers live in the module's memory; only the model input goes
    in and the activations come out. */
 import { type ModelInput } from './features';
-import { CLASSES, type Activations, type Weights } from './frameRnn';
+import { CLASSES, type Activations, type Projection, type Weights } from './frameRnn';
 import { KERNELS_WASM } from './kernelsWasm';
 
 interface Kernels {
@@ -64,6 +64,17 @@ const BINS = 84;
 const CHUNK = 128;
 
 export interface WasmRunner {
+  /** the convolutional part for frames [t0, t1) of T (see Projection) */
+  project(
+    w: Weights,
+    input: ModelInput,
+    t0: number,
+    t1: number,
+    T: number,
+    onProgress?: (p: number) => void,
+  ): Projection;
+  /** the recurrent part and the output layer over a projection */
+  recur(w: Weights, p: Projection, onProgress?: (p: number) => void): Activations;
   run(w: Weights, input: ModelInput, t0: number, t1: number, T: number, onProgress?: (p: number) => void): Activations;
 }
 
@@ -114,83 +125,104 @@ export function wasmRunner(): WasmRunner | null {
     afterWeights = top;
   };
 
+  const project: WasmRunner['project'] = (w, input, t0, t1, T, onProgress) => {
+    loadWeights(w);
+    const p = wp!;
+    top = afterWeights;
+    const n = t1 - t0;
+    const rows = CHUNK + 8;
+    const F2 = 28;
+    const x = alloc(rows * BINS);
+    const y1 = alloc((rows - 2) * BINS * 32);
+    const y2 = alloc((rows - 4) * BINS * 32);
+    const p1 = alloc((rows - 4) * F2 * 32);
+    const y3 = alloc((rows - 6) * F2 * 64);
+    const y4 = alloc((rows - 8) * F2 * 64);
+    const p2 = alloc(CHUNK * 640);
+    const patch = alloc(BINS * 9 * 32);
+    const acc = alloc(BINS * 64);
+    const fw = alloc(n * G);
+    const bw = alloc(n * G);
+    const conv = (i: number, src: number, r: number, f: number, dst: number, t: number): void => {
+      /* output row j is track frame t + j; frames outside [0, T) are this layer's zero padding */
+      const c = p.conv[i]!;
+      const lo = Math.max(0, -t);
+      const hi = Math.min(r - 2, T - t);
+      k.conv3x3(src, r, f, c.ci, c.k, c.bias, c.scale, c.shift, c.co, dst, lo, hi, patch, acc);
+    };
+    const g0 = p.gru[0]!;
+    for (let c0 = t0; c0 < t1; c0 += CHUNK) {
+      const c1 = Math.min(t1, c0 + CHUNK);
+      const r = c1 - c0 + 8;
+      const mem = heap();
+      mem.fill(0, x >> 2, (x >> 2) + r * BINS);
+      for (let j = 0; j < r; j++) {
+        const t = c0 - 4 + j;
+        const row = t - input.offset;
+        if (t >= 0 && t < T && row >= 0 && row < input.frames)
+          mem.set(input.data.subarray(row * BINS, (row + 1) * BINS), (x >> 2) + j * BINS);
+      }
+      conv(0, x, r, BINS, y1, c0 - 3);
+      conv(1, y1, r - 2, BINS, y2, c0 - 2);
+      k.pool3(y2, r - 4, BINS, 32, p1);
+      conv(2, p1, r - 4, F2, y3, c0 - 1);
+      conv(3, y3, r - 6, F2, y4, c0);
+      k.pool3(y4, r - 8, F2, 64, p2);
+      const m = c1 - c0;
+      const at = (c0 - t0) * G * 4;
+      k.fill_rows(fw + at, m, g0.fw.bias, G);
+      k.fill_rows(bw + at, m, g0.bw.bias, G);
+      k.gemm(p2, m, 640, g0.fw.k, G, fw + at);
+      k.gemm(p2, m, 640, g0.bw.k, G, bw + at);
+      onProgress?.((c1 - t0) / n);
+    }
+    const mem = heap();
+    return { frames: n, fw: mem.slice(fw >> 2, (fw >> 2) + n * G), bw: mem.slice(bw >> 2, (bw >> 2) + n * G) };
+  };
+  const recur: WasmRunner['recur'] = (w, proj, onProgress) => {
+    loadWeights(w);
+    const p = wp!;
+    top = afterWeights;
+    const n = proj.frames;
+    const fw = alloc(n * G);
+    const bw = alloc(n * G);
+    const seqA = alloc(n * 2 * H);
+    const seqB = alloc(n * 2 * H);
+    const out = alloc(n * CLASSES.length);
+    heap().set(proj.fw.subarray(0, n * G), fw >> 2);
+    heap().set(proj.bw.subarray(0, n * G), bw >> 2);
+    const g0 = p.gru[0]!;
+    k.gru(fw, n, 0, g0.fw.rk, g0.fw.rbias, seqA, 2 * H, 0);
+    k.gru(bw, n, 1, g0.bw.rk, g0.bw.rbias, seqA, 2 * H, H);
+    let src = seqA;
+    let dst = seqB;
+    for (let l = 1; l < p.gru.length; l++) {
+      const g = p.gru[l]!;
+      k.fill_rows(fw, n, g.fw.bias, G);
+      k.fill_rows(bw, n, g.bw.bias, G);
+      k.gemm(src, n, 2 * H, g.fw.k, G, fw);
+      k.gemm(src, n, 2 * H, g.bw.k, G, bw);
+      k.gru(fw, n, 0, g.fw.rk, g.fw.rbias, dst, 2 * H, 0);
+      k.gru(bw, n, 1, g.bw.rk, g.bw.rbias, dst, 2 * H, H);
+      [src, dst] = [dst, src];
+      onProgress?.(l / p.gru.length);
+    }
+    const C = CLASSES.length;
+    k.fill_rows(out, n, p.out.bias, C);
+    k.gemm(src, n, 2 * H, p.out.k, C, out);
+    k.sigmoid(out, n * C);
+    const data = heap().slice(out >> 2, (out >> 2) + n * C);
+    onProgress?.(1);
+    return { frames: n, data };
+  };
   return {
-    run(w, input, t0, t1, T, onProgress) {
-      loadWeights(w);
-      const p = wp!;
-      top = afterWeights;
-      const n = t1 - t0;
-      const rows = CHUNK + 8;
-      const F2 = 28;
-      const x = alloc(rows * BINS);
-      const y1 = alloc((rows - 2) * BINS * 32);
-      const y2 = alloc((rows - 4) * BINS * 32);
-      const p1 = alloc((rows - 4) * F2 * 32);
-      const y3 = alloc((rows - 6) * F2 * 64);
-      const y4 = alloc((rows - 8) * F2 * 64);
-      const p2 = alloc(CHUNK * 640);
-      const patch = alloc(BINS * 9 * 32);
-      const acc = alloc(BINS * 64);
-      const fw = alloc(n * G);
-      const bw = alloc(n * G);
-      const seqA = alloc(n * 2 * H);
-      const seqB = alloc(n * 2 * H);
-      const out = alloc(n * CLASSES.length);
-      const conv = (i: number, src: number, r: number, f: number, dst: number, t: number): void => {
-        /* output row j is track frame t + j; frames outside [0, T) are this layer's zero padding */
-        const c = p.conv[i]!;
-        const lo = Math.max(0, -t);
-        const hi = Math.min(r - 2, T - t);
-        k.conv3x3(src, r, f, c.ci, c.k, c.bias, c.scale, c.shift, c.co, dst, lo, hi, patch, acc);
-      };
-      const g0 = p.gru[0]!;
-      for (let c0 = t0; c0 < t1; c0 += CHUNK) {
-        const c1 = Math.min(t1, c0 + CHUNK);
-        const r = c1 - c0 + 8;
-        const mem = heap();
-        mem.fill(0, x >> 2, (x >> 2) + r * BINS);
-        for (let j = 0; j < r; j++) {
-          const t = c0 - 4 + j;
-          const row = t - input.offset;
-          if (t >= 0 && t < T && row >= 0 && row < input.frames)
-            mem.set(input.data.subarray(row * BINS, (row + 1) * BINS), (x >> 2) + j * BINS);
-        }
-        conv(0, x, r, BINS, y1, c0 - 3);
-        conv(1, y1, r - 2, BINS, y2, c0 - 2);
-        k.pool3(y2, r - 4, BINS, 32, p1);
-        conv(2, p1, r - 4, F2, y3, c0 - 1);
-        conv(3, y3, r - 6, F2, y4, c0);
-        k.pool3(y4, r - 8, F2, 64, p2);
-        const m = c1 - c0;
-        const at = (c0 - t0) * G * 4;
-        k.fill_rows(fw + at, m, g0.fw.bias, G);
-        k.fill_rows(bw + at, m, g0.bw.bias, G);
-        k.gemm(p2, m, 640, g0.fw.k, G, fw + at);
-        k.gemm(p2, m, 640, g0.bw.k, G, bw + at);
-        onProgress?.((0.85 * (c1 - t0)) / n);
-      }
-      k.gru(fw, n, 0, g0.fw.rk, g0.fw.rbias, seqA, 2 * H, 0);
-      k.gru(bw, n, 1, g0.bw.rk, g0.bw.rbias, seqA, 2 * H, H);
-      let src = seqA;
-      let dst = seqB;
-      for (let l = 1; l < p.gru.length; l++) {
-        const g = p.gru[l]!;
-        k.fill_rows(fw, n, g.fw.bias, G);
-        k.fill_rows(bw, n, g.bw.bias, G);
-        k.gemm(src, n, 2 * H, g.fw.k, G, fw);
-        k.gemm(src, n, 2 * H, g.bw.k, G, bw);
-        k.gru(fw, n, 0, g.fw.rk, g.fw.rbias, dst, 2 * H, 0);
-        k.gru(bw, n, 1, g.bw.rk, g.bw.rbias, dst, 2 * H, H);
-        [src, dst] = [dst, src];
-        onProgress?.(0.85 + (0.15 * l) / p.gru.length);
-      }
-      const C = CLASSES.length;
-      k.fill_rows(out, n, p.out.bias, C);
-      k.gemm(src, n, 2 * H, p.out.k, C, out);
-      k.sigmoid(out, n * C);
-      const data = heap().slice(out >> 2, (out >> 2) + n * C);
-      onProgress?.(1);
-      return { frames: n, data };
-    },
+    project,
+    recur,
+    run: (w, input, t0, t1, T, onProgress) =>
+      recur(
+        w,
+        project(w, input, t0, t1, T, (q) => onProgress?.(0.85 * q)),
+        (q) => onProgress?.(0.85 + 0.15 * q),
+      ),
   };
 }

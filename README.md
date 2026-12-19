@@ -99,6 +99,11 @@ lane. Speed for 120 s of music in Chromium on a 2-core machine: 2.7 s (DSP fallb
 Not supported yet: 6/8, swing and triplets (the grid is straight 1/16), tempo changes, hi-hat pedal, cross stick,
 crash 2 and ride bell (folded into snare, crash, ride).
 
+The lanes the model does not name are decided by rules measured the same way (matched onsets, pop / rock full
+mixes): open hi-hat 96 %, crash vs ride 97 %, which tom 100 % right. Speed, 120 s of music in Chromium: about 1 s
+on 8 cores, 1.2 s on 4, 1.9 s on 2 (the convolutions run exactly per Worker slice; only the recurrent layers warm
+up on the neighbours' rows).
+
 ## Your data stays in the browser
 
 Sheets are saved automatically to IndexedDB (via Dexie) in this browser; theme, language, keycap and list/grid settings in

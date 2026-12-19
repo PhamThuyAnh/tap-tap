@@ -289,7 +289,8 @@ and zero-padded pooling were not copied.
 **Speed.** JS engine: 120 s in ~16 s; WebAssembly SIMD: ~1.9 s single-threaded; split over min(4, cores) Workers,
 each slice with 400 frames (4 s) of overlap as the authors do for long tracks (onsets identical but for a few ±10 ms
 ties). Each Worker also does its share of the harmonic/percussive split used for the bar-1 guess. Measured in
-Chromium (production build, 2 cores): 2.7 s for 120 s, against 7.4 s for the DSP detector.
+Chromium (production build, 2 cores): 2.7 s for 120 s, against 7.4 s for the DSP detector. _Superseded by the
+three-step split below (19 Dec 2026)._
 
 **Post-processing choices** (MDB dev half, confirmed on the held-out half): ADTOF's own thresholds kept (scaling
 any other class did not help); toms need 1.5× (toms F 0.46 → 0.63 on the held-out half); the repetition prior kept.
@@ -298,6 +299,66 @@ Bar 1: the "first clear hit" nudge now counts back along the grid when the song 
 
 **Default, not an option.** The model is both more accurate and faster, so there is no switch: it is always tried
 first, and the DSP detector runs only if the model can't be loaded or run (a note in the review says so).
+
+## Import audio: faster, and the written lanes told apart (19 Dec 2026)
+
+Owner: "make it as accurate and as quick as it can be". Measured first (Node, single thread, 125 s of music):
+features 1.0 s, network 2.8 s (78 % of it the convolutions), harmonic/percussive split 0.76 s, beat grid 0.2 s; in
+the browser 4 Workers took 1.6–1.9 s for 120 s, with a 0.3 s stall after the network and 0.2 s of finishing.
+
+**Where the time went, and what changed.**
+
+- **FFT with tables** (bit-reversal and twiddles precomputed, the first two stages without multiplies): 1.55× on the
+  transform, identical output to 1e-12. **Median filters as sorted windows** (the time median slides along each
+  band by insertion and removal, the frequency median is insertion-sorted) instead of a sort per cell: 3× on the
+  split, identical to 2e-6. Both also serve the DSP fallback.
+- **Beat grid fitted coarse-to-fine** (phase at whole frames for every period, then quarter frames around the best
+  three): 4× on the fit, same result on every MDB track.
+- **The network in three steps across Workers.** The convolutional part is local (4 frames of context) and exact on
+  any slice, while the recurrent part has a long memory: 400 frames of overlap still moved 1 % of the onsets against
+  a single run, and 800 moved 0.8 %. So each Worker now convolves exactly its slice (step 1, the costly part, no
+  overlap), keeps the projection, and sends its first and last 800 rows back; then it runs the recurrence over its
+  slice between its neighbours' rows (step 2: 8 s of warm-up either side at a tenth of the cost of convolving them);
+  the first Worker, already loaded, does the finishing step (step 3) instead of a fresh one. With no overlap to pay
+  for, a slice can be as short as 10 s: up to min(8, cores) Workers. The Workers start while the part is resampled,
+  and the model's download starts when a file is chosen. `model.test.ts` checks the split is exact with full
+  warm-up and close with 1 s of it.
+- **The bar means what it shows**: the slices report features 22 %, convolutions 68 %, split 10 %; the whole 90 %
+  for the slices, 10 % for the finish. (Before, the bar sat at 90 % through the split and the finish.)
+
+Measured in Chromium, production build, 120 s of music (Disco), from the first frame of the progress card:
+
+| Workers   | before    | after      |
+| --------- | --------- | ---------- |
+| 2 (cores) | ~3 s      | 1.9 s      |
+| 4         | 1.6–1.9 s | 1.15–1.2 s |
+| 8         | –         | 0.95–1.0 s |
+
+The convolutions (now ~60 % of a Worker's time) are the remaining cost; a faster `kernels.c` (direct convolution
+with register blocking instead of im2col + GEMM) is the next step, and needs a wasm32 clang, which this machine
+does not have.
+
+**The lanes the model does not name.** The model says hi-hat, cymbal, tom; which hi-hat, cymbal and tom the app
+decided by rules never measured. A fourth level in `scripts/eval` now scores, on the matched onsets, what MDB
+annotates finer (CHH/OHH, CRC/RDC/…, HIT/MHT/HFT/LFT) against what is written. Pop/rock, full mixes (drum-only in
+brackets), chosen on the dev half and confirmed on the other:
+
+- **Open hi-hat**: was "the top band 50–90 ms later keeps 30 % of its peak" → 75 % right (89 %), a quarter of the
+  closed hats written open. Now 100–160 ms later and 50 %: **96 % (98 %)**. The rest of the mix sustains in those
+  bands, hence the later window.
+- **Crash vs ride**: was "two more cymbals within two beats → ride" → 76 % (77 %), two crashes in three written as
+  ride (rock crashes come every bar). Now a cymbal whose top band keeps 65 % of its peak 100–160 ms later rings:
+  crash; else fewer than four strong cymbals within two beats: crash; else ride: **97 % (97 %)**.
+- **Which tom**: was 38 % (11 %): floor toms written as tom 1 or tom 2, because a few kicks and low snares the
+  model took for toms (strength under the review's tom bar, so never written) split the pitch groups, and a lone
+  group went to tom 1 above a 110 Hz centroid (every floor tom in MDB measures 108–231 Hz). Now the groups come
+  from the toms the review would write, a group needs a quarter of them, and a lone group is the floor tom below
+  240 Hz: **100 % (95 %)**. Three tracks have toms; the thresholds are a judgement, not a fit.
+- Bar 1 "ok" counts a start a whole number of bars before the first annotated downbeat (a pickup bar): Britpop
+  starts two beats before its first downbeat and was scored wrong for writing them. 80 % → 87 %.
+
+Hits, tempo and beats are unchanged (F 0.93, beat F 0.97, downbeat F 0.86 on pop/rock full mixes): those are the
+model's and the grid's, and were not touched.
 
 ## Import audio gets its own tab (19 Dec 2026)
 

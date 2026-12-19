@@ -26,6 +26,7 @@ const cancel = vi.fn();
 vi.mock('@/transcribe/client', () => ({
   MAX_SECTION: 120,
   canTranscribe: () => true,
+  loadModel: vi.fn(async () => new ArrayBuffer(0)),
   decodeFile: vi.fn(async () => ({ duration: 95.5 }) as AudioBuffer),
   transcribe: vi.fn(() => ({ promise: Promise.resolve(ANALYSIS), cancel })),
 }));

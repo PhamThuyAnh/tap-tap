@@ -7,13 +7,41 @@ export const SR = 22050;
 export const N_FFT = 1024;
 export const HOP = 256;
 
-/** In-place iterative radix-2 FFT. re.length must be a power of two. */
+interface FftTables {
+  /** bit-reversed index of each position */
+  rev: Uint32Array;
+  /** e^(-2πik/n) for k < n/2 */
+  cos: Float64Array;
+  sin: Float64Array;
+}
+const FFT_TABLES = new Map<number, FftTables>();
+function fftTables(n: number): FftTables {
+  let t = FFT_TABLES.get(n);
+  if (t) return t;
+  const rev = new Uint32Array(n);
+  const bits = Math.round(Math.log2(n));
+  for (let i = 0; i < n; i++) {
+    let r = 0;
+    for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b);
+    rev[i] = r;
+  }
+  const cos = new Float64Array(n / 2);
+  const sin = new Float64Array(n / 2);
+  for (let k = 0; k < n / 2; k++) {
+    cos[k] = Math.cos((-2 * Math.PI * k) / n);
+    sin[k] = Math.sin((-2 * Math.PI * k) / n);
+  }
+  t = { rev, cos, sin };
+  FFT_TABLES.set(n, t);
+  return t;
+}
+
+/** In-place iterative radix-2 FFT. re.length must be a power of two (at least 4). */
 export function fft(re: Float64Array, im: Float64Array): void {
   const n = re.length;
-  for (let i = 1, j = 0; i < n; i++) {
-    let bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
+  const { rev, cos, sin } = fftTables(n);
+  for (let i = 0; i < n; i++) {
+    const j = rev[i]!;
     if (i < j) {
       let t = re[i]!;
       re[i] = re[j]!;
@@ -23,26 +51,50 @@ export function fft(re: Float64Array, im: Float64Array): void {
       im[j] = t;
     }
   }
-  for (let len = 2; len <= n; len <<= 1) {
-    const ang = (-2 * Math.PI) / len;
-    const wr = Math.cos(ang);
-    const wi = Math.sin(ang);
+  /* the first two stages have the twiddles 1 and −i: no multiplies */
+  for (let i = 0; i < n; i += 2) {
+    const ar = re[i]!;
+    const ai = im[i]!;
+    const br = re[i + 1]!;
+    const bi = im[i + 1]!;
+    re[i] = ar + br;
+    im[i] = ai + bi;
+    re[i + 1] = ar - br;
+    im[i + 1] = ai - bi;
+  }
+  for (let i = 0; i < n; i += 4) {
+    const ar = re[i]!;
+    const ai = im[i]!;
+    const br = re[i + 2]!;
+    const bi = im[i + 2]!;
+    re[i] = ar + br;
+    im[i] = ai + bi;
+    re[i + 2] = ar - br;
+    im[i + 2] = ai - bi;
+    const cr = re[i + 1]!;
+    const ci = im[i + 1]!;
+    const dr = re[i + 3]!;
+    const di = im[i + 3]!;
+    re[i + 1] = cr + di;
+    im[i + 1] = ci - dr;
+    re[i + 3] = cr - di;
+    im[i + 3] = ci + dr;
+  }
+  for (let len = 8; len <= n; len <<= 1) {
     const half = len >> 1;
+    const step = n / len;
     for (let i = 0; i < n; i += len) {
-      let cr = 1;
-      let ci = 0;
-      for (let k = 0; k < half; k++) {
+      for (let k = 0, w = 0; k < half; k++, w += step) {
         const a = i + k;
         const b = a + half;
-        const xr = re[b]! * cr - im[b]! * ci;
-        const xi = re[b]! * ci + im[b]! * cr;
+        const wr = cos[w]!;
+        const wi = sin[w]!;
+        const xr = re[b]! * wr - im[b]! * wi;
+        const xi = re[b]! * wi + im[b]! * wr;
         re[b] = re[a]! - xr;
         im[b] = im[a]! - xi;
         re[a]! += xr;
         im[a]! += xi;
-        const ncr = cr * wr - ci * wi;
-        ci = cr * wi + ci * wr;
-        cr = ncr;
       }
     }
   }
@@ -129,36 +181,60 @@ export function spectrogram(x: Float32Array, onProgress?: (p: number) => void): 
   return { data, frames, bands: nb, fps: SR / HOP, centres: Float32Array.from(bands, (b) => b.centre) };
 }
 
-/** Median of a small scratch array (sorts it). */
-function median(buf: Float64Array, n: number): number {
-  const a = buf.subarray(0, n).sort();
-  return n & 1 ? a[n >> 1]! : 0.5 * (a[(n >> 1) - 1]! + a[n >> 1]!);
+/** Inserts v into the sorted first n entries of a (room for one more). */
+function insertSorted(a: Float64Array, n: number, v: number): void {
+  let j = n - 1;
+  while (j >= 0 && a[j]! > v) {
+    a[j + 1] = a[j]!;
+    j--;
+  }
+  a[j + 1] = v;
 }
+/** Removes one entry equal to v from the sorted first n entries of a. */
+function removeSorted(a: Float64Array, n: number, v: number): void {
+  let j = 0;
+  while (j < n - 1 && a[j] !== v) j++;
+  for (; j < n - 1; j++) a[j] = a[j + 1]!;
+}
+const midOf = (a: Float64Array, n: number): number => (n & 1 ? a[n >> 1]! : 0.5 * (a[(n >> 1) - 1]! + a[n >> 1]!));
 
 /**
  * Harmonic/percussive separation by median filtering (Fitzgerald 2010): sustained sounds are horizontal lines on a
  * spectrogram, hits are vertical ones. A median along time keeps the first, a median along frequency the second;
- * a soft mask gives the percussive part. Returns a new spectrogram.
+ * a soft mask gives the percussive part. Returns a new spectrogram. (The windows are small, so sorted windows kept
+ * by insertion beat a sort per cell: the time median slides along each band, the frequency one is sorted afresh.)
  */
 export function percussive(s: Spec, onProgress?: (p: number) => void, timeLen = 17, freqLen = 9): Spec {
   const { frames, bands, data } = s;
   const out = new Float32Array(data.length);
-  const buf = new Float64Array(Math.max(timeLen, freqLen));
   const ht = timeLen >> 1;
   const hf = freqLen >> 1;
+  /* harmonic estimate: the median over [t − ht, t + ht] of each band, as a sliding sorted window */
+  const harm = new Float32Array(data.length);
+  const win = new Float64Array(timeLen + 1);
+  for (let b = 0; b < bands; b++) {
+    let n = 0;
+    for (let k = 0; k <= Math.min(frames - 1, ht); k++) insertSorted(win, n++, data[k * bands + b]!);
+    for (let t = 0; t < frames; t++) {
+      harm[t * bands + b] = midOf(win, n);
+      const drop = t - ht;
+      if (drop >= 0) removeSorted(win, n--, data[drop * bands + b]!);
+      const add = t + ht + 1;
+      if (add < frames) insertSorted(win, n++, data[add * bands + b]!);
+    }
+  }
+  const buf = new Float64Array(freqLen);
   for (let t = 0; t < frames; t++) {
     if (onProgress && (t & 127) === 0) onProgress(t / frames);
+    const row = t * bands;
     for (let b = 0; b < bands; b++) {
       let n = 0;
-      for (let k = Math.max(0, t - ht); k <= Math.min(frames - 1, t + ht); k++) buf[n++] = data[k * bands + b]!;
-      const h = median(buf, n);
-      n = 0;
-      for (let k = Math.max(0, b - hf); k <= Math.min(bands - 1, b + hf); k++) buf[n++] = data[t * bands + k]!;
-      const p = median(buf, n);
-      const v = data[t * bands + b]!;
+      for (let k = Math.max(0, b - hf); k <= Math.min(bands - 1, b + hf); k++) insertSorted(buf, n++, data[row + k]!);
+      const p = midOf(buf, n);
+      const h = harm[row + b]!;
+      const v = data[row + b]!;
       const p2 = p * p;
-      const m = p2 / (p2 + h * h + 1e-12);
-      out[t * bands + b] = v * m;
+      out[row + b] = v * (p2 / (p2 + h * h + 1e-12));
     }
   }
   return { ...s, data: out };

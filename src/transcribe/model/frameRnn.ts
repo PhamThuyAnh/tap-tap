@@ -226,17 +226,49 @@ export interface Activations {
 }
 
 /**
- * Runs the model on frames [t0, t1) of a track of T frames. `input` must hold at least those frames plus 4 on each
- * side (fewer at the track's ends). onProgress gets 0…1.
+ * What the convolutional part hands the recurrent part: for each frame, the first GRU layer's input projections
+ * (bias included) of both directions, [frames][3H] each. Local to the frame (4 frames of context), so slices of a
+ * track can be projected separately and joined; the recurrence then runs over the joined rows.
  */
-export function runModelJs(
+export interface Projection {
+  frames: number;
+  fw: Float32Array;
+  bw: Float32Array;
+}
+
+/** Joins projections of consecutive frames. */
+export function joinProjections(parts: readonly Projection[]): Projection {
+  const G = 3 * H;
+  const frames = parts.reduce((a, p) => a + p.frames, 0);
+  const fw = new Float32Array(frames * G);
+  const bw = new Float32Array(frames * G);
+  let at = 0;
+  for (const p of parts) {
+    fw.set(p.fw.subarray(0, p.frames * G), at * G);
+    bw.set(p.bw.subarray(0, p.frames * G), at * G);
+    at += p.frames;
+  }
+  return { frames, fw, bw };
+}
+
+/** Rows [from, to) of a projection (a copy). */
+export function sliceProjection(p: Projection, from: number, to: number): Projection {
+  const G = 3 * H;
+  return { frames: to - from, fw: p.fw.slice(from * G, to * G), bw: p.bw.slice(from * G, to * G) };
+}
+
+/**
+ * The convolutional part for frames [t0, t1) of a track of T frames. `input` must hold at least those frames plus 4
+ * on each side (fewer at the track's ends). onProgress gets 0…1.
+ */
+export function projectJs(
   w: Weights,
   input: ModelInput,
   t0 = input.offset,
   t1 = input.offset + input.frames,
   T = input.offset + input.frames,
   onProgress?: (p: number) => void,
-): Activations {
+): Projection {
   const n = t1 - t0;
   const G = 3 * H;
   const CN = 512;
@@ -248,8 +280,16 @@ export function runModelJs(
     const [a, b] = cnnProjected(w, input, t0 + s, t0 + e, T);
     fw.set(a, s * G);
     bw.set(b, s * G);
-    onProgress?.((0.9 * e) / n);
+    onProgress?.(e / n);
   }
+  return { frames: n, fw, bw };
+}
+
+/** The recurrent part and the output layer over a projection: onset probabilities per frame. onProgress gets 0…1. */
+export function recurJs(w: Weights, p: Projection, onProgress?: (p: number) => void): Activations {
+  const n = p.frames;
+  const G = 3 * H;
+  const { fw, bw } = p;
   let seq = new Float32Array(n * 2 * H);
   gruRun(w.gru[0]!.fw, fw, n, false, seq, 0);
   gruRun(w.gru[0]!.bw, bw, n, true, seq, H);
@@ -267,6 +307,7 @@ export function runModelJs(
     gruRun(dF, xf, n, false, next, 0);
     gruRun(dB, xb, n, true, next, H);
     seq = next;
+    onProgress?.(l / w.gru.length);
   }
   const C = CLASSES.length;
   const data = new Float32Array(n * C);
@@ -275,4 +316,20 @@ export function runModelJs(
   for (let i = 0; i < data.length; i++) data[i] = sigmoid(data[i]!);
   onProgress?.(1);
   return { frames: n, data };
+}
+
+/**
+ * Runs the model on frames [t0, t1) of a track of T frames. `input` must hold at least those frames plus 4 on each
+ * side (fewer at the track's ends). onProgress gets 0…1.
+ */
+export function runModelJs(
+  w: Weights,
+  input: ModelInput,
+  t0 = input.offset,
+  t1 = input.offset + input.frames,
+  T = input.offset + input.frames,
+  onProgress?: (p: number) => void,
+): Activations {
+  const p = projectJs(w, input, t0, t1, T, (q) => onProgress?.(0.9 * q));
+  return recurJs(w, p, (q) => onProgress?.(0.9 + 0.1 * q));
 }

@@ -5,9 +5,9 @@
    split over several Workers; if the model can't be loaded or run, it falls back to the DSP detector. */
 import { type Analysis } from './analyze';
 import { SR } from './dsp';
-import { frameCount, MODEL_SR, sampleRange, type ModelInput } from './model/features';
+import { frameCount, MODEL_SR, sampleRange } from './model/features';
 import { type Activations } from './model/frameRnn';
-import type { WorkerReply, WorkerRequest } from './worker';
+import type { PartReply, WorkerReply, WorkerRequest } from './worker';
 
 /** The longest part that can be transcribed at once (seconds). */
 export const MAX_SECTION = 120;
@@ -63,9 +63,18 @@ interface Task<T> {
   promise: Promise<T>;
   stop(): void;
 }
-/** One request to a fresh Worker; the Worker is closed when it answers, fails or is stopped. */
-function task<T>(req: Request, transfer: Transferable[], onProgress?: (p: number, stage: string) => void): Task<T> {
-  const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+const spawn = (): Worker => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+
+/**
+ * One request to a Worker, which stays alive for the next one (the caller terminates it). Stopping rejects the
+ * promise and terminates the Worker, since the job cannot be interrupted any other way.
+ */
+function request<T>(
+  worker: Worker,
+  req: Request,
+  transfer: Transferable[],
+  onProgress?: (p: number, stage: string) => void,
+): Task<T> {
   const id = ++seq;
   let settle: { res: (v: T) => void; rej: (e: Error) => void } | null = null;
   const promise = new Promise<T>((res, rej) => {
@@ -73,7 +82,6 @@ function task<T>(req: Request, transfer: Transferable[], onProgress?: (p: number
   });
   const end = (): { res: (v: T) => void; rej: (e: Error) => void } | null => {
     const s = settle;
-    worker.terminate();
     settle = null;
     return s;
   };
@@ -82,20 +90,29 @@ function task<T>(req: Request, transfer: Transferable[], onProgress?: (p: number
     if (m.id !== id || !settle) return;
     if (m.type === 'progress') onProgress?.(m.p, m.stage);
     else if (m.type === 'done') end()?.res(m.result as T);
-    else if (m.type === 'part') end()?.res({ input: m.input, act: m.act, perc: m.perc } as T);
+    else if (m.type === 'part' || m.type === 'act') end()?.res(m as T);
     else end()?.rej(new Error(m.message));
   };
   worker.onerror = (e: ErrorEvent): void => {
     e.preventDefault();
+    worker.terminate();
     end()?.rej(new Error(e.message || 'worker'));
   };
   worker.postMessage({ ...req, id } as WorkerRequest, transfer);
-  return { promise, stop: () => end()?.rej(new Error('cancelled')) };
+  return {
+    promise,
+    stop: () => {
+      worker.terminate();
+      end()?.rej(new Error('cancelled'));
+    },
+  };
 }
 
 /** The DSP analysis of mono samples at SR, in a Worker; onProgress gets 0…1 and the stage name. */
 export function runAnalysis(samples: Float32Array, onProgress?: (p: number, stage: string) => void): Job {
-  const t = task<Analysis>({ kind: 'dsp', samples }, [samples.buffer], onProgress);
+  const worker = spawn();
+  const t = request<Analysis>(worker, { kind: 'dsp', samples }, [samples.buffer], onProgress);
+  t.promise.finally(() => worker.terminate()).catch(() => undefined);
   return { promise: t.promise, cancel: t.stop };
 }
 
@@ -119,15 +136,22 @@ export function loadModel(): Promise<ArrayBuffer> {
   return weights;
 }
 
-/** The model reads this many frames (4 s) before and after each Worker's slice, so the slices join seamlessly. */
-const WARMUP = 400;
-/** Fewer Workers for short parts: each slice should be long next to its warm-up. */
-const MIN_SLICE = 2500;
+/**
+ * The recurrent part of the model runs over each Worker's slice plus this many frames (8 s) of its neighbours on
+ * either side, so its state is warm where the slice begins: the activations are then within ~1 % of a single run.
+ * (The convolutional part is local and exact on every slice.)
+ */
+const GRU_WARMUP = 800;
+/** Fewer Workers for short parts (frames): each slice should be long next to its warm-up and to a Worker's start. */
+const MIN_SLICE = 1000;
+/** Share of the bar for the slices (the convolutions, then the recurrence); the rest is the finishing step. */
+const PARTS_SHARE = 0.9;
+const PROJECT_SHARE = 0.8;
 
 /** How many Workers to split the model over on this device. */
 export function modelWorkers(frames: number): number {
   const cores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 2;
-  return Math.max(1, Math.min(4, cores, Math.floor(frames / MIN_SLICE)));
+  return Math.max(1, Math.min(8, cores, Math.floor(frames / MIN_SLICE)));
 }
 
 /** The model analysis of mono samples at MODEL_SR, split over Workers. */
@@ -135,29 +159,45 @@ export function runModelAnalysis(
   samples: Float32Array,
   model: ArrayBuffer,
   onProgress?: (p: number, stage: string) => void,
+  pool: Worker[] = [],
 ): Job {
   const T = frameCount(samples.length);
   const n = modelWorkers(T);
+  /* Workers spawned ahead (while the part was resampled) are used first */
+  const workers: Worker[] = pool.splice(0, n);
   const tasks: Array<Task<unknown>> = [];
   const parts = new Array<number>(n).fill(0);
-  const report = (): void => onProgress?.((0.9 * parts.reduce((a, b) => a + b, 0)) / n, 'listen');
+  const report = (): void => onProgress?.((PARTS_SHARE * parts.reduce((a, b) => a + b, 0)) / n, 'listen');
   let stopped = false;
   const promise = (async (): Promise<Analysis> => {
+    /* 1. the convolutional part, one slice a Worker */
     const slices = Array.from({ length: n }, (_, k) => {
       const keep0 = Math.floor((k * T) / n);
       const keep1 = Math.floor(((k + 1) * T) / n);
-      const t0 = Math.max(0, keep0 - WARMUP);
-      const t1 = Math.min(T, keep1 + WARMUP);
-      const from = Math.max(0, t0 - 4);
-      const to = Math.min(T, t1 + 4);
+      const from = Math.max(0, keep0 - 4);
+      const to = Math.min(T, keep1 + 4);
       const [s0, s1] = sampleRange(from, to);
       const sampleOffset = Math.max(0, s0);
       const slice = samples.slice(sampleOffset, Math.min(samples.length, s1));
-      const t = task<{ input: ModelInput; act: Activations; perc: Float32Array }>(
-        { kind: 'part', samples: slice, sampleOffset, from, to, t0, t1, T, keep0, keep1, weights: model.slice(0) },
+      const worker = workers[k] ?? spawn();
+      workers[k] = worker;
+      const t = request<PartReply>(
+        worker,
+        {
+          kind: 'part',
+          samples: slice,
+          sampleOffset,
+          from,
+          to,
+          T,
+          keep0,
+          keep1,
+          warmup: GRU_WARMUP,
+          weights: model.slice(0),
+        },
         [slice.buffer],
         (p) => {
-          parts[k] = p;
+          parts[k] = PROJECT_SHARE * p;
           report();
         },
       );
@@ -166,30 +206,53 @@ export function runModelAnalysis(
     });
     const done = await Promise.all(slices);
     if (stopped) throw new Error('cancelled');
-    const bins = done[0]!.input.bins;
-    const C = done[0]!.act.data.length / Math.max(1, done[0]!.act.frames);
-    const input: ModelInput = { offset: 0, frames: T, bins, data: new Float32Array(T * bins) };
-    const act: Activations = { frames: T, data: new Float32Array(T * C) };
+    /* 2. the recurrent part, each slice between its neighbours' rows */
+    const acts = await Promise.all(
+      done.map((d, k) => {
+        const before = k > 0 ? done[k - 1]!.tail : null;
+        const after = k + 1 < n ? done[k + 1]!.head : null;
+        const t = request<{ act: Activations }>(
+          workers[k]!,
+          { kind: 'recur', part: d.id, before, after },
+          [before, after].flatMap((p) => (p ? [p.fw.buffer, p.bw.buffer] : [])),
+          (p) => {
+            parts[k] = PROJECT_SHARE + (1 - PROJECT_SHARE) * p;
+            report();
+          },
+        );
+        tasks.push(t);
+        return t.promise;
+      }),
+    );
+    if (stopped) throw new Error('cancelled');
+    const bins = done[0]!.bins;
+    const C = acts[0]!.act.data.length / Math.max(1, acts[0]!.act.frames);
+    const spec = new Float32Array(T * bins);
     const perc = new Float32Array(T * bins);
-    for (const d of done) {
-      input.data.set(d.input.data, d.input.offset * bins);
-      act.data.set(d.act.data, d.input.offset * C);
-      perc.set(d.perc, d.input.offset * bins);
-    }
-    const fin = task<Analysis>({ kind: 'finish', duration: samples.length / MODEL_SR, input, act, perc }, [
-      input.data.buffer,
-      act.data.buffer,
-      perc.buffer,
-    ]);
+    const act: Activations = { frames: T, data: new Float32Array(T * C) };
+    done.forEach((d, k) => {
+      spec.set(d.spec, d.offset * bins);
+      perc.set(d.perc, d.offset * bins);
+      act.data.set(acts[k]!.act.data, d.offset * C);
+    });
+    /* the finishing step goes to the first Worker (already loaded); the others are done */
+    for (const w of workers.slice(1)) w.terminate();
+    const fin = request<Analysis>(
+      workers[0]!,
+      { kind: 'finish', duration: samples.length / MODEL_SR, frames: T, bins, spec, act, perc },
+      [spec.buffer, act.data.buffer, perc.buffer],
+      (p) => onProgress?.(PARTS_SHARE + (1 - PARTS_SHARE) * p, 'tempo'),
+    );
     tasks.push(fin);
-    onProgress?.(0.92, 'tempo');
     return fin.promise;
   })();
+  promise.finally(() => workers.forEach((w) => w.terminate())).catch(() => undefined);
   return {
     promise,
     cancel: () => {
       stopped = true;
       for (const t of tasks) t.stop();
+      workers.forEach((w) => w.terminate());
     },
   };
 }
@@ -209,6 +272,9 @@ export function transcribe(
   const guard = (): void => {
     if (cancelled) throw new Error('cancelled');
   };
+  /* the Workers start loading now, while the model arrives and the part is resampled */
+  const seconds = Math.max(0.1, Math.min(end, buf.duration) - Math.max(0, Math.min(start, buf.duration)));
+  const pool = Array.from({ length: modelWorkers(frameCount(Math.ceil(seconds * MODEL_SR))) }, spawn);
   const promise = (async (): Promise<Analysis> => {
     onProgress?.(0, 'download');
     let model: ArrayBuffer | null = null;
@@ -222,7 +288,7 @@ export function transcribe(
       try {
         const samples = await prepare(buf, start, end, MODEL_SR);
         guard();
-        current = runModelAnalysis(samples, model, onProgress);
+        current = runModelAnalysis(samples, model, onProgress, pool);
         return await current.promise;
       } catch (err) {
         if (cancelled || (err instanceof Error && err.message === 'cancelled')) throw new Error('cancelled');
@@ -234,11 +300,13 @@ export function transcribe(
     current = runAnalysis(samples, onProgress);
     return current.promise;
   })();
+  promise.finally(() => pool.forEach((w) => w.terminate())).catch(() => undefined);
   return {
     promise,
     cancel: () => {
       cancelled = true;
       current?.cancel();
+      pool.forEach((w) => w.terminate());
     },
   };
 }

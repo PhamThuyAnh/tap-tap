@@ -6,9 +6,9 @@ import { renderFixture } from '../fixtures';
 import { defaultReview, toSheet } from '../quantize';
 import { analyzeModel } from './analyzeModel';
 import { filterbank, frameCount, MODEL_SR, modelFeatures, sampleRange } from './features';
-import { CLASSES, parseWeights, type Weights } from './frameRnn';
+import { CLASSES, joinProjections, parseWeights, sliceProjection, type Projection, type Weights } from './frameRnn';
 import { pickPeaks } from './peaks';
-import { modelEngine, runModel } from './run';
+import { modelEngine, projectModel, recurModel, runModel } from './run';
 
 /* The drum model ("high accuracy" mode). Its accuracy on real recordings is measured by scripts/eval (MDB Drums);
    here: the arithmetic (both engines agree, slices join seamlessly), the peak picking, and an end-to-end run on the
@@ -72,6 +72,38 @@ it('a slice computed from part of the signal matches the same frames of the whol
   for (let t = 200; t < n - 200; t++)
     for (let c = 0; c < C; c++) d = Math.max(d, Math.abs(sub.data[(t - 104) * C + c]! - full.data[t * C + c]!));
   expect(d).toBeLessThan(0.05);
+});
+
+it('slices projected apart, then recurred between their neighbours’ rows, give the single run', () => {
+  const T = 900;
+  const input = noise(T, 2);
+  const full = runModel(W, input);
+  const cuts = [0, 300, 600, T];
+  const parts = cuts.slice(1).map((t1, k) => projectModel(W, input, cuts[k]!, t1, T));
+  const C = CLASSES.length;
+  const diff = (warm: (k: number) => [Projection | null, Projection | null]): number => {
+    let d = 0;
+    parts.forEach((p, k) => {
+      const [before, after] = warm(k);
+      const all = recurModel(W, joinProjections([before, p, after].filter((q): q is Projection => !!q)));
+      const b0 = before?.frames ?? 0;
+      for (let t = 0; t < p.frames; t++)
+        for (let c = 0; c < C; c++)
+          d = Math.max(d, Math.abs(all.data[(b0 + t) * C + c]! - full.data[(cuts[k]! + t) * C + c]!));
+    });
+    return d;
+  };
+  /* with every other row as warm-up the split is exact; with 100 rows (1 s) of each neighbour it is close */
+  expect(
+    diff((k) => [k ? joinProjections(parts.slice(0, k)) : null, joinProjections(parts.slice(k + 1)) || null]),
+  ).toBeLessThan(1e-4);
+  const W100 = 100;
+  expect(
+    diff((k) => [
+      k ? sliceProjection(parts[k - 1]!, parts[k - 1]!.frames - W100, parts[k - 1]!.frames) : null,
+      k + 1 < parts.length ? sliceProjection(parts[k + 1]!, 0, W100) : null,
+    ]),
+  ).toBeLessThan(0.05);
 });
 
 it('picks one onset per bump, above the threshold, at its peak', () => {

@@ -5,6 +5,7 @@ import { type Analysis } from '../analyze';
 import { type DrumClass, type DrumHit } from '../detect';
 import { percussive, type Spec } from '../dsp';
 import { estimateTempo, fitGrid, harmonicChange } from '../rhythm';
+import { MODEL_CLASS_FACTOR } from '../quantize';
 import { filterbank, MODEL_FPS, MODEL_SR, modelFeatures, type ModelInput } from './features';
 import { CLASSES, type Activations, type Weights } from './frameRnn';
 import { runModel } from './run';
@@ -29,42 +30,47 @@ export function analyzeModel(
   const act =
     precomputed?.act ?? runModel(weights!, input, 0, input.frames, input.frames, (p) => onProgress?.('model', p));
   onProgress?.('rhythm', 0);
-  return fromActivations(samples.length / MODEL_SR, input, act);
+  return fromActivations(samples.length / MODEL_SR, linearSpec(input), act, undefined, (p) =>
+    onProgress?.('rhythm', p),
+  );
 }
 
 /**
- * Beats and hits from the model input (spectrogram) and the activations. `percData` (the percussive part of the
- * linear spectrogram, see percussiveOf) may come precomputed from the Workers that ran the model.
+ * Beats and hits from the linear spectrogram the model read (see linearSpec) and its activations. `percData` (the
+ * percussive part of that spectrogram, dsp.ts) may come precomputed from the Workers that ran the model.
  */
 export function fromActivations(
   duration: number,
-  input: ModelInput,
+  spec: Spec,
   act: Activations,
   percData?: Float32Array,
+  onProgress?: (p: number) => void,
 ): Analysis {
-  const spec = linearSpec(input);
-  const perc = percData ? { ...spec, data: percData } : percussive(spec);
+  const perc = percData ? { ...spec, data: percData } : percussive(spec, (p) => onProgress?.(0.4 * p));
+  onProgress?.(0.4);
   /* tempo: the model's onset curve (kick, snare, hi-hat weigh most) is far cleaner than spectral flux on a full mix */
   const nov = onsetCurve(act);
   const tempo = estimateTempo(nov, MODEL_FPS);
+  onProgress?.(0.5);
   const beats = fitGrid(nov, MODEL_FPS, tempo.bpm).map((f) => f / MODEL_FPS);
+  onProgress?.(0.85);
   const harm = harmonicChange(spec, perc);
   const peaks = pickPeaks(act.data, act.frames, MODEL_FLOOR);
   const hits = toHits(peaks, spec, tempo.bpm);
+  onProgress?.(1);
   return { duration, bpm: tempo.bpm, candidates: tempo.candidates, beats, hits, harm, source: 'model' };
 }
 
-/** The percussive part (median-filter separation, dsp.ts) of rows [from, to) of the model input's linear spectrogram. */
-export function percussiveOf(input: ModelInput, from: number, to: number): Float32Array {
-  const p = percussive(linearSpec(input));
-  return p.data.slice((from - input.offset) * input.bins, (to - input.offset) * input.bins);
-}
-
 /** The model's log spectrogram back to linear magnitudes, as a Spec for the rhythm code. */
-function linearSpec(input: ModelInput): Spec {
+export function linearSpec(input: ModelInput): Spec {
   const data = new Float32Array(input.data.length);
   for (let i = 0; i < data.length; i++) data[i] = Math.pow(10, input.data[i]!) - 1;
   return { data, frames: input.frames, bands: input.bins, fps: MODEL_FPS, centres: filterbank().centres };
+}
+
+/** A Spec over the model's filterbank from raw rows (frames × bins, linear magnitudes). */
+export function specOf(data: Float32Array, frames: number, bins: number): Spec {
+  return { data, frames, bands: bins, fps: MODEL_FPS, centres: filterbank().centres };
 }
 
 const CURVE_WEIGHT = [1, 1, 0.5, 0.6, 0.4];
@@ -118,74 +124,96 @@ function rise(s: Spec, t: number, lo: number, hi: number): { amount: number; cen
   return { amount, centroid: amount > 0 ? Math.pow(2, weighted / amount) : 0 };
 }
 
+/* How much of a hit's top-band (6 kHz up) peak is still there 100–160 ms later: a closed hi-hat or a ride's "ping"
+   is gone, an open hi-hat or a crash rings on. The thresholds were chosen on half of MDB Drums' pop and rock tracks
+   and checked on the other half (DECISIONS.md). */
+const OPEN_RING = 0.5;
+const CRASH_RING = 0.65;
+/** A cymbal with fewer strong cymbals than this within two beats around it is a crash whatever its ring. */
+const RIDE_RUN = 4;
+
 /** Model peaks → the app's drum hits: lanes, strength (for the slider), level (accents), open hi-hats, tom pitch. */
 function toHits(peaks: Peak[], s: Spec, bpm: number): DrumHit[] {
   const hits: DrumHit[] = [];
   const toms: Array<{ hit: DrumHit; pitch: number }> = [];
-  const cymbals: DrumHit[] = [];
+  const cymbals: Array<{ hit: DrumHit; ring: number }> = [];
   const hiAt = (k: number): number => {
     if (k < 0 || k >= s.frames) return 0;
     let v = 0;
     for (let b = 0; b < s.bands; b++) if (s.centres[b]! >= 6000) v += s.data[k * s.bands + b]!;
     return v;
   };
+  const ringOf = (frame: number): number => {
+    let peak = 0;
+    for (let k = frame; k <= frame + 2; k++) peak = Math.max(peak, hiAt(k));
+    let tail = Infinity;
+    for (let k = frame + 10; k <= frame + 16; k++) tail = Math.min(tail, hiAt(k));
+    return peak > 0 ? tail / peak : 0;
+  };
   for (const p of peaks) {
     const [lo, hi] = LEVEL_BANDS[p.cls]!;
     const r = rise(s, p.frame, lo, hi);
     const cls: DrumClass = p.cls === 'toms' ? 'tom1' : p.cls === 'cymbals' ? 'crash' : p.cls;
     const hit: DrumHit = { t: p.frame / MODEL_FPS, cls, strength: MODEL_STRENGTH_UNIT * p.rel, level: r.amount };
-    if (p.cls === 'hihat') {
-      let peak = 0;
-      for (let k = p.frame; k <= p.frame + 2; k++) peak = Math.max(peak, hiAt(k));
-      let tail = Infinity;
-      for (let k = p.frame + 5; k <= p.frame + 9; k++) tail = Math.min(tail, hiAt(k));
-      hit.open = peak > 0 && tail / peak > 0.3;
-    }
+    if (p.cls === 'hihat') hit.open = ringOf(p.frame) > OPEN_RING;
     if (p.cls === 'toms') toms.push({ hit, pitch: r.centroid });
-    if (p.cls === 'cymbals') cymbals.push(hit);
+    if (p.cls === 'cymbals') cymbals.push({ hit, ring: ringOf(p.frame) });
     hits.push(hit);
   }
   assignToms(toms);
   assignCymbals(cymbals, 60 / bpm);
   /* an open hi-hat needs no cymbal at the same moment (a crash rings on in the same bands) */
   for (const h of hits)
-    if (h.open && cymbals.some((c) => Math.abs(c.t - h.t) < 0.05 && c.strength >= MODEL_STRENGTH_UNIT)) h.open = false;
+    if (h.open && cymbals.some((c) => Math.abs(c.hit.t - h.t) < 0.05 && c.hit.strength >= MODEL_STRENGTH_UNIT))
+      h.open = false;
   return hits;
 }
 
 /**
  * The model says "a tom", not which: split the song's tom hits by pitch (gaps of at least a third of an octave
- * between sorted pitches) into up to three groups: highest = tom 1, lowest = floor tom, middle = tom 2.
+ * between sorted pitches) into up to three groups: highest = tom 1, lowest = floor tom, middle = tom 2. One group
+ * is the floor tom unless it sits high (the floor tom carries most grooves; high toms come in fills, with others).
  */
+const LONE_TOM_HIGH = 240;
 function assignToms(toms: Array<{ hit: DrumHit; pitch: number }>): void {
-  const strong = toms.filter((x) => x.hit.strength >= MODEL_STRENGTH_UNIT && x.pitch > 0);
+  /* the groups come from the toms the review would write by default (quantize.ts asks more of a tom than of the
+     other drums, since a bass note or a low snare passes for one) */
+  const bar = MODEL_STRENGTH_UNIT * (MODEL_CLASS_FACTOR.floor ?? 1);
+  const strong = toms.filter((x) => x.hit.strength >= bar && x.pitch > 0);
   if (!strong.length) return;
   const pitches = strong.map((x) => Math.log2(x.pitch)).sort((a, b) => a - b);
-  const gaps = pitches
+  /* a gap only splits off a group with enough hits in it: a few strays (a kick or snare the model took for a tom)
+     must not turn the one tom of a song into two */
+  const minGroup = Math.max(2, Math.ceil(0.25 * pitches.length));
+  const cuts: number[] = [];
+  const candidates = pitches
     .slice(1)
-    .map((p, i) => ({ at: (p + pitches[i]!) / 2, size: p - pitches[i]! }))
+    .map((p, i) => ({ index: i + 1, size: p - pitches[i]! }))
     .filter((g) => g.size >= 1 / 3)
-    .sort((a, b) => b.size - a.size)
-    .slice(0, 2)
-    .map((g) => g.at)
-    .sort((a, b) => a - b);
+    .sort((a, b) => b.size - a.size);
+  for (const g of candidates) {
+    if (cuts.length === 2) break;
+    const edges = [0, ...cuts, g.index, pitches.length].sort((a, b) => a - b);
+    if (edges.every((e, i) => i === 0 || e - edges[i - 1]! >= minGroup)) cuts.push(g.index);
+  }
+  const gaps = cuts.sort((a, b) => a - b).map((i) => (pitches[i]! + pitches[i - 1]!) / 2);
   for (const x of toms) {
     const p = x.pitch > 0 ? Math.log2(x.pitch) : pitches[0]!;
     const group = gaps.filter((g) => p > g).length;
-    if (gaps.length === 0) x.hit.cls = Math.pow(2, p) < 110 ? 'floor' : 'tom1';
+    if (gaps.length === 0) x.hit.cls = Math.pow(2, p) < LONE_TOM_HIGH ? 'floor' : 'tom1';
     else if (gaps.length === 1) x.hit.cls = group === 0 ? 'floor' : 'tom1';
     else x.hit.cls = group === 0 ? 'floor' : group === 1 ? 'tom2' : 'tom1';
   }
 }
 
 /**
- * The model says "a cymbal", not which: a cymbal played in a run (two more within two beats around it) keeps time,
- * so it is the ride; a lone one marks a moment, so it is a crash.
+ * The model says "a cymbal", not which: a crash rings on (see CRASH_RING); a ride's ping fades fast and comes in a
+ * run that keeps time (RIDE_RUN strong cymbals within two beats around it). A lone cymbal marks a moment: a crash.
  */
-function assignCymbals(cymbals: DrumHit[], beat: number): void {
-  const strong = cymbals.filter((c) => c.strength >= MODEL_STRENGTH_UNIT);
+function assignCymbals(cymbals: Array<{ hit: DrumHit; ring: number }>, beat: number): void {
+  const strong = cymbals.filter((c) => c.hit.strength >= MODEL_STRENGTH_UNIT);
   for (const c of cymbals) {
-    const around = strong.filter((o) => o !== c && Math.abs(o.t - c.t) <= 2 * beat).length;
-    c.cls = around >= 2 ? 'ride' : 'crash';
+    const around = strong.filter((o) => o !== c && Math.abs(o.hit.t - c.hit.t) <= 2 * beat).length;
+    c.hit.cls = c.ring > CRASH_RING || around < RIDE_RUN ? 'crash' : 'ride';
   }
 }

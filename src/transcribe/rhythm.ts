@@ -147,17 +147,31 @@ export function fitGrid(nov: Float32Array, fps: number, bpm: number): number[] {
   const n = nov.length;
   const p0 = (60 * fps) / bpm;
   if (n < p0 * 2) return [];
-  let best = -Infinity;
-  let P = p0;
-  let T0 = 0;
+  /* every period, the phase at whole frames first; then the best three (period, phase) pairs at quarter frames
+     around them (the score changes smoothly with the phase, so the fine search only sharpens the coarse one) */
+  type Fit = { s: number; p: number; t0: number };
+  const top: Fit[] = [];
+  const note = (f: Fit): void => {
+    if (top.length === 3 && f.s <= top[2]!.s) return;
+    top.push(f);
+    top.sort((a, b) => b.s - a.s);
+    if (top.length > 3) top.pop();
+  };
   for (let r = 0.97; r <= 1.03 + 1e-9; r += 0.0005) {
     const p = p0 * r;
     const beats = Math.floor(n / p);
-    for (let t0 = 0; t0 < p; t0 += 0.25) {
-      const sc = comb(nov, t0, p, 0, beats + 1);
+    for (let t0 = 0; t0 < p; t0 += 1) note({ s: comb(nov, t0, p, 0, beats + 1), p, t0 });
+  }
+  let best = -Infinity;
+  let P = p0;
+  let T0 = 0;
+  for (const c of top) {
+    const beats = Math.floor(n / c.p);
+    for (let t0 = Math.max(0, c.t0 - 1); t0 <= c.t0 + 1 && t0 < c.p; t0 += 0.25) {
+      const sc = comb(nov, t0, c.p, 0, beats + 1);
       if (sc > best) {
         best = sc;
-        P = p;
+        P = c.p;
         T0 = t0;
       }
     }
