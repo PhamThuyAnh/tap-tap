@@ -421,6 +421,14 @@ audio button left the Sheets header.
   three, focusing the third tab scrolled the whole app sideways. The tabs now get their own row under the logo and the
   tools, and `.tt-app` uses `overflow: clip` (a `hidden` box can still be scrolled by focus).
 - Tour: "Two pages" became "Three pages", plus one step on the Import audio page (the file button).
+- **The page fits the window, like the metronome's** (owner, 19 Dec 2026: the review step scrolled on a 1490×824
+  window, its card being one 720 px column of six fields). The block (header + card) now sits in the middle of the
+  page (`.app-audio`: full height, `align-content: safe center`, so a window too short still scrolls from the top);
+  the card is as wide as the metronome's, up to 1100 px, and from 680 px of card width the review runs in two
+  columns (`.app-aimp__col`: tempo, bar 1, sensitivity | drums to write, the count, the notes; a rule between them
+  as in the metronome card). From / To stay a 560 px pair so they do not stretch across the wide card. Measured in
+  the browser with a 117 s recording (git-ignored `e2e/.screenshots/aimp-fit.mjs`): no overflow at any step at
+  1490×824, 1280×720, 1920×1080, 1024×768 (two columns) and 820×1180 (one column).
 
 ## Playback keeps up on long sheets; the tempo's octave; what two hands can play (19 Dec 2026)
 

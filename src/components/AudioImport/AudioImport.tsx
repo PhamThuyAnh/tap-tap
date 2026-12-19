@@ -258,92 +258,97 @@ export function AudioImport({ lang = 'en', onSave, className }: AudioImportProps
   else if (result)
     body = (
       <div className="app-aimp__review">
-        <div className="app-aimp__field">
-          <span className="app-aimp__label">{c.tempo}</span>
-          <div className="app-aimp__inline">
-            <input
-              className="app-aimp__bpm"
-              aria-label={c.tempo}
-              inputMode="numeric"
-              value={bpmText || String(result.doc.bpm)}
-              onChange={(e) => typedBpm(e.target.value)}
-              onKeyDown={noEnter}
-            />
-            <span className="app-aimp__unit">BPM</span>
-            <Button size="sm" variant="secondary" onClick={() => factor(0.5)} title={c.halfTip}>
-              {c.half}
-            </Button>
-            <Button size="sm" variant="secondary" onClick={() => factor(2)} title={c.doubleTip}>
-              {c.double}
-            </Button>
-          </div>
-        </div>
-        <div className="app-aimp__field">
-          <span className="app-aimp__label">{c.bar1.replace('{t}', fmtTime(offset + result.start))}</span>
-          <div className="app-aimp__inline">
-            <IconButton
-              icon="chevron-left"
-              variant="outline"
-              size="sm"
-              label={c.earlier}
-              onClick={() => setR({ shift: review.shift - 1 })}
-            />
-            <IconButton
-              icon="chevron-right"
-              variant="outline"
-              size="sm"
-              label={c.later}
-              onClick={() => setR({ shift: review.shift + 1 })}
-            />
-          </div>
-        </div>
-        <div className="app-aimp__field">
-          <label className="app-aimp__label" htmlFor="app-aimp-sens">
-            {c.sens}
-          </label>
-          <div className="app-aimp__inline app-aimp__sens">
-            <span className="app-aimp__note">{c.fewer}</span>
-            <input
-              id="app-aimp-sens"
-              type="range"
-              min={0}
-              max={1}
-              step={0.01}
-              value={fromThreshold(review.sensitivity)}
-              onChange={(e) => setR({ sensitivity: toThreshold(Number(e.target.value)) })}
-              onKeyDown={noEnter}
-            />
-            <span className="app-aimp__note">{c.more}</span>
-          </div>
-        </div>
-        <div className="app-aimp__field">
-          <span className="app-aimp__label">{c.lanes}</span>
-          <div className="app-aimp__lanes">
-            {shown.map((k: DrumClass) => (
-              <Switch
-                key={k}
-                label={LANE_NAME[k] + ' · ' + (result.found[k] ?? 0)}
-                checked={review.lanes[k]}
-                onChange={(v) => setR({ lanes: { ...review.lanes, [k]: v } })}
+        {/* two columns when the card is wide (CSS): the tempo, bar 1 and sensitivity | the drums, the count and the notes */}
+        <div className="app-aimp__col">
+          <div className="app-aimp__field">
+            <span className="app-aimp__label">{c.tempo}</span>
+            <div className="app-aimp__inline">
+              <input
+                className="app-aimp__bpm"
+                aria-label={c.tempo}
+                inputMode="numeric"
+                value={bpmText || String(result.doc.bpm)}
+                onChange={(e) => typedBpm(e.target.value)}
+                onKeyDown={noEnter}
               />
-            ))}
+              <span className="app-aimp__unit">BPM</span>
+              <Button size="sm" variant="secondary" onClick={() => factor(0.5)} title={c.halfTip}>
+                {c.half}
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => factor(2)} title={c.doubleTip}>
+                {c.double}
+              </Button>
+            </div>
+          </div>
+          <div className="app-aimp__field">
+            <span className="app-aimp__label">{c.bar1.replace('{t}', fmtTime(offset + result.start))}</span>
+            <div className="app-aimp__inline">
+              <IconButton
+                icon="chevron-left"
+                variant="outline"
+                size="sm"
+                label={c.earlier}
+                onClick={() => setR({ shift: review.shift - 1 })}
+              />
+              <IconButton
+                icon="chevron-right"
+                variant="outline"
+                size="sm"
+                label={c.later}
+                onClick={() => setR({ shift: review.shift + 1 })}
+              />
+            </div>
+          </div>
+          <div className="app-aimp__field">
+            <label className="app-aimp__label" htmlFor="app-aimp-sens">
+              {c.sens}
+            </label>
+            <div className="app-aimp__inline app-aimp__sens">
+              <span className="app-aimp__note">{c.fewer}</span>
+              <input
+                id="app-aimp-sens"
+                type="range"
+                min={0}
+                max={1}
+                step={0.01}
+                value={fromThreshold(review.sensitivity)}
+                onChange={(e) => setR({ sensitivity: toThreshold(Number(e.target.value)) })}
+                onKeyDown={noEnter}
+              />
+              <span className="app-aimp__note">{c.more}</span>
+            </div>
           </div>
         </div>
-        <p className={cx('app-aimp__summary', !notes && 'is-empty')} data-testid="audio-summary">
-          {notes
-            ? c.summary.replace('{n}', String(notes)).replace('{b}', String(result.doc.bars)) +
-              ' · ' +
-              result.doc.bpm +
-              ' BPM · ' +
-              result.doc.meter
-            : c.none}
-        </p>
-        <p className="app-aimp__note">{c.draftNote}</p>
-        {analysis && analysis.source !== 'model' && (
-          <p className="app-aimp__note" data-testid="audio-basic">
-            {c.basic}
+        <div className="app-aimp__col">
+          <div className="app-aimp__field">
+            <span className="app-aimp__label">{c.lanes}</span>
+            <div className="app-aimp__lanes">
+              {shown.map((k: DrumClass) => (
+                <Switch
+                  key={k}
+                  label={LANE_NAME[k] + ' · ' + (result.found[k] ?? 0)}
+                  checked={review.lanes[k]}
+                  onChange={(v) => setR({ lanes: { ...review.lanes, [k]: v } })}
+                />
+              ))}
+            </div>
+          </div>
+          <p className={cx('app-aimp__summary', !notes && 'is-empty')} data-testid="audio-summary">
+            {notes
+              ? c.summary.replace('{n}', String(notes)).replace('{b}', String(result.doc.bars)) +
+                ' · ' +
+                result.doc.bpm +
+                ' BPM · ' +
+                result.doc.meter
+              : c.none}
           </p>
-        )}
+          <p className="app-aimp__note">{c.draftNote}</p>
+          {analysis && analysis.source !== 'model' && (
+            <p className="app-aimp__note" data-testid="audio-basic">
+              {c.basic}
+            </p>
+          )}
+        </div>
       </div>
     );
 
