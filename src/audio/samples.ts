@@ -1,10 +1,7 @@
 import { setDrumSamples, type DrumVoiceId, type SampleMap } from './drums';
 
-/* Recorded one-shots (SampleFocus standard licence: used inside this app only, not offered for download).
-   They are not part of the public repo: `npm run sounds` extracts them into the git-ignored `sounds-private/`, which the
-   Vite plugin serves (dev) or copies into dist/ (local build) under sounds/drums/. The public GitHub Pages build only
-   has the empty placeholder manifest from public/ (so the browser logs no 404) and every piece keeps its synthesised
-   voice. */
+/* Recorded one-shots (SampleFocus), shipped in public/sounds/drums/ with their manifest (`npm run sounds` re-extracts
+   them from the design hand-off). A piece missing from the manifest keeps its synthesised voice. */
 export async function loadPrivateSamples(baseUrl: string): Promise<DrumVoiceId[]> {
   const dir = baseUrl + 'sounds/drums/';
   try {

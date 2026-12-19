@@ -26,6 +26,13 @@ synthesised Web Audio voice. The audio code is unchanged otherwise (`setDrumSamp
 _Alternatives:_ a private npm package or a separate asset host for the samples; committing them to a private repo.
 Either can be plugged in by pointing `loadPrivateSamples` at another URL.
 
+- **Superseded (owner, 19 Dec 2026): the samples ship with the public build.** The deployed site sounded different
+  from the web demo (synth kit), so the owner chose to ship the demo's sample set (from the SampleFocus collection
+  [Acoustic Drum Kit](https://samplefocus.com/collections/acoustic-drum-kit)): the 12 MP3s and their manifest are
+  committed in `public/sounds/drums/`, `npm run sounds` writes there, and the `sounds-private/` Vite plugin is gone.
+  The owner considers the SampleFocus samples free to use this way; SampleFocus' standard licence was earlier read as
+  "in-app use, no redistribution as downloadable files", and a static site necessarily serves the files themselves.
+
 **Counting voice generated with Piper TTS and the "Kristin" voice** (public-domain LibriVox recordings, no
 attribution or commercial-use caveat), shipped under `public/sounds/voice/` and credited in the README. The hand-off's own
 `VOICE_COUNTS` clips were unusable: see "Changes requested".
@@ -413,5 +420,4 @@ audio button left the Sheets header.
 
 ## Open points for later
 
-- Decide where the drum samples should live for the public site (see Licences); until then the public build is synth-only.
 - Switch the Pages workflow trigger to `push` on `main` once the first manual deploy is confirmed (`PUBLISH.md`).

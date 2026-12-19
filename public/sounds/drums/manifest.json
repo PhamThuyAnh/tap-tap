@@ -1,1 +1,14 @@
-{}
+{
+  "kick": "kick.mp3",
+  "snare": "snare.mp3",
+  "xstick": "xstick.mp3",
+  "tom1": "tom1.mp3",
+  "tom2": "tom2.mp3",
+  "floor": "floor.mp3",
+  "hihat": "hihat.mp3",
+  "hihatOpen": "hihatOpen.mp3",
+  "crash": "crash.mp3",
+  "crash2": "crash2.mp3",
+  "ride": "ride.mp3",
+  "ridebell": "ridebell.mp3"
+}

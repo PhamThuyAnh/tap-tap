@@ -69,5 +69,5 @@ Commit and push; from then on every push to `main` deploys.
   renamed, change `base` and the URLs in `package.json`, `README.md` and `src/app/App.tsx` (`GITHUB_REPO`).
 - The e2e suite (`npm run e2e`) is not part of the Pages workflow (it needs a browser download); run it locally
   before publishing.
-- `npm run sounds` re-extracts the samples from the design hand-off into the git-ignored `sounds-private/`; they are
-  served in dev and copied into a **local** build only.
+- `npm run sounds` re-extracts the drum samples from the design hand-off into `public/sounds/drums/` (committed, so
+  the public site plays the same kit as the web demo).
