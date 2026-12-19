@@ -709,6 +709,7 @@ export function SheetEditor(props: SheetEditorProps) {
   const PAD_LINE_EXTRA = 38;
   const PAD_MIN = 40;
   const PAD_MAX = 56;
+  const PAD_PAGE = 32;
   let spPadsW = 0;
   if (mode === 'sp') {
     /* pinned pads: 1 bar (2 in 2/4); their width is resizable — the pad size follows the width, capped by the height */
@@ -731,14 +732,16 @@ export function SheetEditor(props: SheetEditorProps) {
     const pw = SZ.grid[0] || 1000;
     padN = clampN(padOpt === 'auto' ? autoN(pw) : +padOpt);
     if (mode === 'tri') {
-      /* all three shown: the pads are one long row of every bar, as big as the section's height allows (square, 40–56px,
-         smaller only when the height cannot fit 40px), scrolling sideways in their own themed scrollbar */
+      /* all three shown: the pads are one long row of bars, as big as the section's height allows (square, 40–56px,
+         smaller only when the height cannot fit 40px), scrolling sideways in their own themed scrollbar. A long sheet
+         is shown a page of PAD_PAGE bars at a time (the page follows the cursor and the playhead, see below): a whole
+         song would be tens of thousands of pads at once */
       const gh1 = SZ.grid[1] || 300;
       const cH1 = Math.floor((gh1 - 12 - PAD_LINE_EXTRA - 14) / LANES.length - CG);
-      padN = doc.bars;
-      padBpl = doc.bars;
-      padFrom = 0;
-      padCount = doc.bars;
+      padN = Math.min(doc.bars, PAD_PAGE);
+      padBpl = padN;
+      padFrom = Math.floor(Math.min(padStart, Math.max(0, doc.bars - 1)) / padN) * padN;
+      padCount = Math.min(padN, doc.bars - padFrom);
       padCell = Math.max(18, Math.min(PAD_MAX, cH1));
     } else {
       /* pads flowing down the page: as many bars per line as keep pads at least PAD_MIN wide (a chosen number is a maximum) */
@@ -756,8 +759,8 @@ export function SheetEditor(props: SheetEditorProps) {
     if (mode !== 'tri' && mode !== 'sp') return;
     if (mode === 'tri' && (focusBar < staffStart || focusBar >= staffStart + stPer))
       setStaffStart(Math.floor(focusBar / stPer) * stPer);
-    if (focusBar < padStart || focusBar >= padStart + padN) setPadStart(Math.floor(focusBar / padN) * padN);
-  }, [mode, focusBar, stPer, padN]);
+    if (focusBar < padFrom || focusBar >= padFrom + padN) setPadStart(Math.floor(focusBar / padN) * padN);
+  }, [mode, focusBar, stPer, padN, padFrom]);
   /* measure after layout: head height, room under it, section boxes, staff lines that fit */
   useLayoutEffect(() => {
     const root = rootRef.current;

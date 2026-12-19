@@ -19,12 +19,12 @@ colour themes, no account.
   repeat bars, undo / redo, record a take in real time, metronome click while playing, reading mode, print / PDF.
   The three sections can be resized, swapped and folded; the layout adapts to what is shown.
 - **Import audio** (its own tab, beside Metronome and Sheets) — turn a recording (MP3, WAV, OGG, M4A, FLAC) into a
-  draft sheet: pick a part of up to two
-  minutes, tap&tap finds the tempo, the bars and the drums (kick, snare, hi-hat with open/closed, three toms, crash,
+  draft sheet: pick a part of up to ten
+  minutes (a whole song), tap&tap finds the tempo, the bars and the drums (kick, snare, hi-hat with open/closed, three toms, crash,
   ride, accents and ghost notes), lets you fix tempo (×2 / ÷2 / typed), bar 1, sensitivity and which drums to write,
   then **Save to Sheets** or **Save & open** in the editor. A small drum-transcription model (ADTOF, 1.8 MB, fetched
   once from this site) runs in the browser in Web Workers — no server, no account, no cost per use: the audio never
-  leaves the device and is not kept. About 2–3 s for two minutes of music; see
+  leaves the device and is not kept. About 2–3 s for two minutes of music on two cores, 4 s for a whole ten-minute song on eight; see
   [How audio import works](#how-audio-import-works).
 - **Look** — Practice room, Espresso, Neon, Royal, Volt and Orchid themes; a hidden sheet of music lights up
   under the mouse pointer; keycaps on every control can be switched off.

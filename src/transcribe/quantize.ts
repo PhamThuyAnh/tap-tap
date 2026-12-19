@@ -5,8 +5,8 @@ import { type DrumMarks, type DrumPattern, type Meter, type SheetData } from '..
 import { type Analysis } from './analyze';
 import { DRUM_CLASSES, MIN_STRENGTH, type DrumClass, type DrumHit } from './detect';
 
-/** The most bars a transcription writes (the editor stays responsive; longer songs: pick a section). */
-export const MAX_BARS = 64;
+/** The most bars a transcription writes: a whole song (ten minutes at 100 BPM; the editor pages its pads). */
+export const MAX_BARS = 256;
 /** Time signatures the import offers (6/8 needs a different beat unit; not supported yet). */
 export const IMPORT_METERS: readonly Meter[] = ['4/4', '3/4', '2/4'];
 

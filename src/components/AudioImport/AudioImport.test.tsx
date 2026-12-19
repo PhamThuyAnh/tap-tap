@@ -37,8 +37,8 @@ async function toReview(user: ReturnType<typeof userEvent.setup>): Promise<HTMLE
   const card = screen.getByRole('region', { name: 'Import audio' });
   await user.upload(within(card).getByTestId('audio-file'), wav());
   await screen.findByText('My Groove');
-  /* the first 60 s are proposed */
-  expect(screen.getByLabelText('To (s)')).toHaveValue('60');
+  /* the whole recording is proposed (up to the limit) */
+  expect(screen.getByLabelText('To (s)')).toHaveValue('95.5');
   await user.click(screen.getByRole('button', { name: 'Analyse' }));
   await screen.findByTestId('audio-summary');
   return card;
@@ -101,7 +101,7 @@ describe('AudioImport', () => {
     const to = screen.getByLabelText('To (s)');
     await user.clear(to);
     await user.type(to, '130');
-    expect(screen.getByText('Choose at most 120 seconds.')).toBeInTheDocument();
+    expect(screen.getByText('Choose at most 2 minutes.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Analyse' })).toBeDisabled();
     await user.clear(screen.getByLabelText('From (s)'));
     await user.type(screen.getByLabelText('From (s)'), '140');

@@ -9,8 +9,10 @@ import { frameCount, MODEL_SR, sampleRange } from './model/features';
 import { type Activations } from './model/frameRnn';
 import type { PartReply, WorkerReply, WorkerRequest } from './worker';
 
-/** The longest part that can be transcribed at once (seconds). */
-export const MAX_SECTION = 120;
+/** The longest part that can be transcribed at once (seconds): ten minutes, a whole song. The work grows with the
+    length (about 1 s per 2 minutes on 8 cores, 2 s on 2); what the browser holds meanwhile is the mono samples
+    (176 KB a second) and the model's spectrogram with its percussive part (70 KB a second). */
+export const MAX_SECTION = 600;
 /** Where the model's weights are served from (public/models/adtof/). */
 export const MODEL_URL = `${import.meta.env.BASE_URL}models/adtof/frame_rnn.bin`;
 

@@ -216,7 +216,7 @@ bars of "Funk groove & break". The review offers ×2 / ÷2 and a typed BPM for o
 and noise a lot like a ride. A drum that is under 30–45 % of the loudest drum at the same onset is treated as bleed.
 
 **Limits accepted for now:** 4/4, 3/4, 2/4 only (6/8 needs an eighth-note beat unit), straight 1/16 grid (no
-triplets/swing), up to 120 s per analysis and 64 bars per draft, hi-hat pedal / cross stick / crash 2 / ride bell
+triplets/swing), up to 120 s per analysis and 64 bars per draft (lifted to ten minutes and 256 bars on 19 Dec 2026, see below), hi-hat pedal / cross stick / crash 2 / ride bell
 not written (pedal) or folded into snare / crash / ride.
 
 **Dialog grew an optional third action** (`altLabel`/`onAlt`/`altDisabled`) and `confirmDisabled`/`hideConfirm`, so
@@ -434,6 +434,29 @@ audio button left the Sheets header.
   stick and the hi-hat pedal are not written at all (folded into ride, crash, snare, nothing). Dropped notes are also
   left out of the evaluation's written hits. MDB onset F unchanged at 0.93: what was dropped was wrong or
   unannotated.
+
+## Whole songs: ten minutes and 256 bars (19 Dec 2026)
+
+The owner asked whether the 120 s limit could go. What it protected, measured before lifting it:
+
+- **Time and memory grow linearly** with the length (every stage is linear in frames, the grid fit included). Ten
+  minutes of music (a synthetic 238-bar funk loop over a band; production build, 8 cores): analysed in 4.1 s, 5,500
+  notes in 239 bars. While it works the browser holds the mono samples (176 KB a second, 106 MB for ten minutes) and
+  the model's spectrogram with its percussive part (70 KB a second); the decoded file itself (the browser's
+  AudioBuffer, 212 MB for a ten-minute stereo MP3) was already held whole, limit or not. The DSP fallback keeps two
+  finer spectrograms (0.35 MB a second each): heavy for ten minutes, but it only runs when the model cannot.
+- **The one-tempo grid on long sections.** `fitGrid` searched the beat period in steps of 0.05 %; on ten minutes at
+  240 BPM the best such period leaves the last beats a whole 1/16 off (synthetic onset curve, git-ignored
+  `e2e/.screenshots/longgrid.ts`: beat error 6.2 frames in the middle, 25 at the end). The three best (period, phase)
+  pairs are now refined in period steps of 0.005 % as well (0.03 s more on ten minutes): 0.10 / 0.07 frames. 70, 120
+  and 180 BPM were within 0.3 frames before and after (the drift windows absorb what the period search leaves).
+- **The editor with a whole song.** The pads strip (all three sections shown) was one row of every bar: a 256-bar
+  sheet would be 40,000 pads. It now shows a page of 32 bars that follows the cursor and the playhead, as the staff
+  already did. With the memoised pad bars (above), playing a 239-bar draft costs no long task: staff cursor 13 ms
+  behind the sound, kit 14 ms (production build).
+- So `MAX_SECTION` is 600 s and `MAX_BARS` 256 (ten minutes at 100 BPM; a six-minute song at 166 BPM); the part
+  proposed after decoding is the whole file, up to the limit, instead of its first 60 s. The two constants remain
+  as the guard for memory on small devices and can be raised again.
 
 ## Code structure
 

@@ -92,7 +92,7 @@ export function AudioImport({ lang = 'en', onSave, className }: AudioImportProps
       (b) => {
         setBuf(b);
         setFrom('0');
-        setTo(String(Math.round(Math.min(b.duration, 60) * 10) / 10));
+        setTo(String(Math.round(Math.min(b.duration, MAX_SECTION) * 10) / 10));
         setStep('part');
       },
       () => {
@@ -109,7 +109,7 @@ export function AudioImport({ lang = 'en', onSave, className }: AudioImportProps
     !buf || !isFinite(f0) || !isFinite(f1) || f0 < 0 || f1 <= f0
       ? c.badRange
       : f1 - f0 > MAX_SECTION + 1e-6
-        ? c.tooLong.replace('{n}', String(MAX_SECTION))
+        ? c.tooLong.replace('{n}', String(MAX_SECTION / 60))
         : null;
 
   async function analyse(): Promise<void> {

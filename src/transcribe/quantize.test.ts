@@ -151,9 +151,9 @@ describe('toSheet', () => {
     expect(doc.bars).toBe(3);
   });
   it('stops at the bar limit', () => {
-    const long = Array.from({ length: 400 }, (_, i) => 1 + i * 0.5);
+    const long = Array.from({ length: (MAX_BARS + 10) * 4 }, (_, i) => 1 + i * 0.5);
     const hits = long.map((t) => ({ t, cls: 'kick' as const, strength: 1, level: 1 }));
-    const { doc } = toSheet({ ...analysis(hits, long), duration: 201 }, review(), 'x');
+    const { doc } = toSheet({ ...analysis(hits, long), duration: long.length * 0.5 + 2 }, review(), 'x');
     expect(doc.bars).toBe(MAX_BARS);
     expect(Math.max(...doc.pattern.kick!)).toBeLessThan(MAX_BARS * 16);
   });
