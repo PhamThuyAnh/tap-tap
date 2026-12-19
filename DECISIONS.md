@@ -174,6 +174,15 @@ editor writes one sheet 600 ms after the last edit.
   `Metronome.tsx`; the owner named 100, 120, 150). Each is a plain number (no frame, owner's request) under the slider at
   its own tempo with a small tick, in bold primary colour when the tempo matches; below 560 px they become an even row (at their tempo they would touch). Like the
   segments, a click does not keep focus, so Space and ↑ ↓ keep working.
+- **A louder metronome** (owner: "louder", twice, 19 Dec 2026): the metronome page's clicks and spoken count go
+  through one bus (`metroOut` in `tone.ts`): gain ×3 (`METRO_GAIN`), then a WaveShaper soft clip, linear up to 0.65 and
+  bending towards a 0.86 ceiling (the 4x oversampling overshoots a clipped square by about 1 dB), so nothing reaches
+  0 dBFS. Each metronome tone also holds its peak before decaying (`METRO_HOLD`: 15 / 8 / 3 ms for beat 1 / beats /
+  subdivisions), which gives most of the extra loudness. Loudness over 50 ms, click set: beat 1 -14.3 → -5.7 dB,
+  beats -20.8 → -10.2, subdivisions -30.9 → -22.5; beat 1 stays 4–5 dB above the other beats, and the voice keeps its
+  balance with the click. A `DynamicsCompressor` limiter was tried first and dropped: on 30 ms clicks Chrome's
+  compressor cut about 9 dB even far below its threshold. The sheet editor's click is unchanged, to keep its balance
+  against the drums.
 
 ## Import audio (Dec 2026)
 

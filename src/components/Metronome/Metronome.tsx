@@ -7,7 +7,7 @@ import { useTempoPress } from '@/hooks/useTempoPress';
 import { atAudioTime, audioReady } from '@/audio/context';
 import { startClock } from '@/audio/clock';
 import { countWord, loadVoices, playVoice, voicesLoaded } from '@/audio/voice';
-import { ACC_SOUNDS, M_SETS, normalizeAccentSound, tone, type AccentSound } from '@/audio/tone';
+import { ACC_SOUNDS, M_SETS, METRO_HOLD, metroOut, normalizeAccentSound, tone, type AccentSound } from '@/audio/tone';
 import { BPM_MAX, BPM_MIN, clampBpm } from '@/data/lanes';
 
 /** One-tap tempos under the slider (common practice and song tempos). */
@@ -163,9 +163,9 @@ export function Metronome(props: MetronomeProps) {
           const word = countWord(b, tick % a.sub);
           if (word) playVoice(word, when, b === 0 ? 1 : 0.7, (ms / 1000) * 0.94);
         }
-        if (isBeat && b === 0) tone(set.acc, set.v[0], when);
-        else if (isBeat) tone(set.beat, set.v[1], when);
-        else tone(set.sub, set.v[2], when);
+        if (isBeat && b === 0) tone(set.acc, set.v[0], when, metroOut, METRO_HOLD[0]);
+        else if (isBeat) tone(set.beat, set.v[1], when, metroOut, METRO_HOLD[1]);
+        else tone(set.sub, set.v[2], when, metroOut, METRO_HOLD[2]);
       }
       /* the beat display changes when the click is heard */
       if (isBeat)
