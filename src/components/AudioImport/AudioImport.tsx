@@ -8,19 +8,17 @@ import { canTranscribe, decodeFile, MAX_SECTION, transcribe, type Job } from '@/
 import { DRUM_CLASSES, MIN_STRENGTH, type DrumClass } from '@/transcribe/detect';
 import { defaultReview, IMPORT_METERS, toSheet, type ReviewOptions } from '@/transcribe/quantize';
 import { Button } from '../Button/Button';
-import { Dialog } from '../Dialog/Dialog';
+import { PageHeader } from '../PageHeader/PageHeader';
 import { IconButton } from '../IconButton/IconButton';
 import { SegmentedControl } from '../SegmentedControl/SegmentedControl';
 import { Switch } from '../Switch/Switch';
 import { TextField } from '../TextField/TextField';
 
 export interface AudioImportProps {
-  open: boolean;
   lang?: Lang;
-  onCancel: () => void;
-  /** The reviewed draft; `openAfter` when the user chose "Save & open". */
+  /** The reviewed draft; `openAfter` when the user chose "Save & open". The page starts over afterwards. */
   onSave: (doc: SheetData, openAfter: boolean) => void;
-  inline?: boolean;
+  className?: string;
 }
 
 type Step = 'pick' | 'reading' | 'part' | 'analysing' | 'review';
@@ -50,8 +48,8 @@ const fmtTime = (sec: number): string => {
   return m + ':' + (r < 10 ? '0' : '') + r.toFixed(2);
 };
 
-/** "Import audio": pick a file, choose the part, analyse it in a Worker, review the draft, save it to Sheets. */
-export function AudioImport({ open, lang = 'en', onCancel, onSave, inline }: AudioImportProps) {
+/** The "Import audio" page: pick a file, choose the part, analyse it in Workers, review the draft, save it to Sheets. */
+export function AudioImport({ lang = 'en', onSave, className }: AudioImportProps) {
   const c = t(lang).audio;
   const [step, setStep] = useState<Step>('pick');
   const [error, setError] = useState<string | null>(null);
@@ -69,9 +67,8 @@ export function AudioImport({ open, lang = 'en', onCancel, onSave, inline }: Aud
   const job = useRef<Job | null>(null);
   const supported = useMemo(() => canTranscribe(), []);
 
-  /* closing (or unmounting) drops everything: the audio is never kept */
-  useEffect(() => {
-    if (open) return;
+  /* starting over (after a save, or "Choose another file") drops everything: the audio is never kept */
+  function reset(): void {
     job.current?.cancel();
     job.current = null;
     setStep('pick');
@@ -79,7 +76,7 @@ export function AudioImport({ open, lang = 'en', onCancel, onSave, inline }: Aud
     setBuf(null);
     setAnalysis(null);
     setName('');
-  }, [open]);
+  }
   useEffect(() => () => job.current?.cancel(), []);
 
   function onFile(e: ChangeEvent<HTMLInputElement>): void {
@@ -160,17 +157,22 @@ export function AudioImport({ open, lang = 'en', onCancel, onSave, inline }: Aud
     if (e.key === 'Enter') e.stopPropagation();
   };
 
-  function cancel(): void {
-    if (step === 'analysing') {
-      job.current?.cancel();
-      job.current = null;
-      setStep('part');
-      return;
-    }
-    onCancel();
+  function stop(): void {
+    job.current?.cancel();
+    job.current = null;
+    setStep('part');
   }
   const save = (openAfter: boolean): void => {
-    if (result && notes) onSave(result.doc, openAfter);
+    if (!result || !notes) return;
+    onSave(result.doc, openAfter);
+    reset();
+  };
+  /* Enter in From / To analyses, like the Analyse button */
+  const enterAnalyses = (e: KeyboardEvent<HTMLInputElement>): void => {
+    if (e.key === 'Enter' && !partError) {
+      e.preventDefault();
+      void analyse();
+    }
   };
 
   const shown = DRUM_CLASSES.filter((k) => (result?.found[k] ?? 0) > 0 || !review.lanes[k]);
@@ -179,7 +181,6 @@ export function AudioImport({ open, lang = 'en', onCancel, onSave, inline }: Aud
   else if (step === 'pick' || step === 'reading')
     body = (
       <div className="app-aimp__pick">
-        <p>{c.intro}</p>
         <p className="app-aimp__note">{c.privacy}</p>
         <Button
           variant="secondary"
@@ -213,6 +214,7 @@ export function AudioImport({ open, lang = 'en', onCancel, onSave, inline }: Aud
             inputMode="decimal"
             value={from}
             onChange={(e) => setFrom(e.target.value)}
+            onKeyDown={enterAnalyses}
             error={partError || undefined}
           />
           <TextField
@@ -220,6 +222,7 @@ export function AudioImport({ open, lang = 'en', onCancel, onSave, inline }: Aud
             inputMode="decimal"
             value={to}
             onChange={(e) => setTo(e.target.value)}
+            onKeyDown={enterAnalyses}
             hint={
               partError
                 ? undefined
@@ -342,30 +345,52 @@ export function AudioImport({ open, lang = 'en', onCancel, onSave, inline }: Aud
       </div>
     );
 
+  /* the actions of each step, under the card (the order of the old dialog: secondary first, the main one last) */
+  let actions = null;
+  if (supported && step === 'part')
+    actions = (
+      <>
+        <Button variant="ghost" onClick={reset}>
+          {c.another}
+        </Button>
+        <Button variant="primary" icon="wave" onClick={() => void analyse()} disabled={!!partError}>
+          {c.analyse}
+        </Button>
+      </>
+    );
+  else if (step === 'analysing')
+    actions = (
+      <Button variant="ghost" onClick={stop}>
+        {c.cancel}
+      </Button>
+    );
+  else if (step === 'review' && result)
+    actions = (
+      <>
+        <Button variant="ghost" onClick={() => setStep('part')}>
+          {c.back}
+        </Button>
+        <Button variant="secondary" icon="save" onClick={() => save(false)} disabled={!notes}>
+          {c.save}
+        </Button>
+        <Button variant="primary" icon="arrow-right" onClick={() => save(true)} disabled={!notes}>
+          {c.saveOpen}
+        </Button>
+      </>
+    );
+
   return (
-    <Dialog
-      open={open}
-      inline={inline}
-      className="app-aimp"
-      title={c.title}
-      cancelLabel={c.cancel}
-      onCancel={cancel}
-      confirmLabel={step === 'review' ? c.saveOpen : c.analyse}
-      confirmIcon={step === 'review' ? 'arrow-right' : 'wave'}
-      onConfirm={() => (step === 'review' ? save(true) : void analyse())}
-      hideConfirm={!supported || step === 'pick' || step === 'reading' || step === 'analysing'}
-      confirmDisabled={(step === 'part' && !!partError) || (step === 'review' && !notes)}
-      altLabel={step === 'review' ? c.save : step === 'part' ? c.back : undefined}
-      altIcon={step === 'review' ? 'save' : undefined}
-      onAlt={() => (step === 'review' ? save(false) : setStep('pick'))}
-      altDisabled={step === 'review' && !notes}
-    >
-      {error ? (
-        <p className="app-aimp__error" role="alert">
-          {error}
-        </p>
-      ) : null}
-      {body}
-    </Dialog>
+    <div className={cx('app-aimp', className)}>
+      <PageHeader title={c.title} description={c.intro} className="app-phead" />
+      <section className="app-aimp__card" aria-label={c.title}>
+        {error ? (
+          <p className="app-aimp__error" role="alert">
+            {error}
+          </p>
+        ) : null}
+        {body}
+        {actions ? <div className="app-aimp__actions">{actions}</div> : null}
+      </section>
+    </div>
   );
 }

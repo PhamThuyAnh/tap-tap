@@ -1,7 +1,7 @@
 /* English strings. Musical terms (BPM, Time signature, Subdivision, drum names, counts) stay English in every language. */
 
 export interface TourStep {
-  /** 'metronome' | 'sheets' | '*' (every page) */
+  /** 'metronome' | 'sheets' | 'audio' | '*' (every page) */
   page: string;
   /** CSS selector of the control explained; steps whose control is hidden are skipped */
   target: string;
@@ -13,6 +13,7 @@ export const en = {
   nav: {
     metronome: 'METRONOME',
     sheets: 'SHEETS',
+    audio: 'IMPORT AUDIO',
     lang: 'Language',
     shortcuts: 'Keyboard shortcuts',
     main: 'Main',
@@ -35,8 +36,8 @@ export const en = {
     {
       page: 'metronome',
       target: '.tt-nav__links',
-      title: 'Two pages',
-      text: 'Metronome to practise with a click; Sheets to write drum grooves. Your work stays in this browser.',
+      title: 'Three pages',
+      text: 'Metronome to practise with a click; Sheets to write drum grooves; Import audio to turn a recording into a draft sheet. Your work stays in this browser.',
     },
     {
       page: 'metronome',
@@ -176,6 +177,12 @@ export const en = {
       title: 'Look',
       text: 'Colour themes, and whether keyboard shortcuts show on the buttons.',
     },
+    {
+      page: 'audio',
+      target: '#tt-page-audio .app-aimp__file',
+      title: 'Choose a recording',
+      text: 'Pick an MP3, WAV, OGG, M4A or FLAC file, then the part to write down (up to 120 s). The drums are found on this device; only the sheet is saved.',
+    },
     { page: '*', target: '.tt-nav__help', title: 'This tour', text: 'Open it again any time from here.' },
   ] as TourStep[],
   shortcuts: {
@@ -277,8 +284,6 @@ export const en = {
     close: 'Close',
   },
   audio: {
-    open: 'Import audio',
-    openTip: 'Turn a recording into a draft sheet',
     title: 'Import audio',
     intro:
       'tap&tap listens for the beat and the drums and writes them as a draft sheet you can edit. It works best when the drums are loud and clear; in a busy mix expect more to fix.',
@@ -330,6 +335,7 @@ export const en = {
     saveOpen: 'Save & open',
     cancel: 'Cancel',
     back: 'Back',
+    another: 'Choose another file',
     savedT: 'Saved to Sheets',
   },
   editor: {

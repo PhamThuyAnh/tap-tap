@@ -299,6 +299,27 @@ Bar 1: the "first clear hit" nudge now counts back along the grid when the song 
 **Default, not an option.** The model is both more accurate and faster, so there is no switch: it is always tried
 first, and the DSP detector runs only if the model can't be loaded or run (a note in the review says so).
 
+## Import audio gets its own tab (19 Dec 2026)
+
+**A third tab instead of a dialog in Sheets** (owner). The nav reads Metronome · Sheets · Import audio (`PAGES` in
+`src/data/types.ts`, icon `wave`); the page track is `--pages` wide, so a fourth page only needs its slot. The Import
+audio button left the Sheets header.
+
+- **The page:** the header (title + the intro that used to open the dialog), then one glass card with the steps; the
+  actions sit under the card: _Choose another file_ + _Analyse_ while choosing the part, _Cancel_ while listening,
+  _Back_ (to the part) + _Save to Sheets_ + _Save & open_ on the review. Enter in From / To analyses.
+- **Saving moves to App** (`saveAudio`): the draft goes first in the list under a unique name (`uniqueTitle`, now
+  exported from `SheetLibrary`), then the Sheets tab opens, with the "Saved to Sheets" toast (a `notice` prop of
+  `SheetLibrary`) or the draft's editor for _Save & open_. An editor that was open on Sheets is closed for a plain
+  save; its edits are already in the list that is written. The Import audio page then starts over (the audio is
+  dropped), as closing the dialog did.
+- **Switching tabs keeps the import where it was**, including a running analysis: the audio stays in memory only, never
+  stored. Leaving the tab is not "Cancel".
+- **Narrow screens (≤ 640 px):** the nav did not fit at phone width even with two tabs (the tools were off screen); with
+  three, focusing the third tab scrolled the whole app sideways. The tabs now get their own row under the logo and the
+  tools, and `.tt-app` uses `overflow: clip` (a `hidden` box can still be scrolled by focus).
+- Tour: "Two pages" became "Three pages", plus one step on the Import audio page (the file button).
+
 ## Code structure
 
 - `src/audio/` splits the bundle's audio into context + warm-up, clock, click sets, voice counts (URL-loaded with

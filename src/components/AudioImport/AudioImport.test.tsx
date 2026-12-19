@@ -1,10 +1,9 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Sheet } from '@/data/types';
 import { type Analysis } from '@/transcribe/analyze';
-import { SheetLibrary } from '../SheetLibrary/SheetLibrary';
+import { SheetLibrary, uniqueTitle } from '../SheetLibrary/SheetLibrary';
 import { AudioImport } from './AudioImport';
 
 /* jsdom has no Web Audio rendering and no Workers: the client is replaced by a fixed analysis of a rock beat at
@@ -34,14 +33,14 @@ vi.mock('@/transcribe/client', () => ({
 const wav = (): File => new File([new Uint8Array(64)], 'My Groove.mp3', { type: 'audio/mpeg' });
 
 async function toReview(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
-  const dlg = screen.getByRole('dialog', { name: 'Import audio' });
-  await user.upload(within(dlg).getByTestId('audio-file'), wav());
+  const card = screen.getByRole('region', { name: 'Import audio' });
+  await user.upload(within(card).getByTestId('audio-file'), wav());
   await screen.findByText('My Groove');
   /* the first 60 s are proposed */
   expect(screen.getByLabelText('To (s)')).toHaveValue('60');
   await user.click(screen.getByRole('button', { name: 'Analyse' }));
   await screen.findByTestId('audio-summary');
-  return dlg;
+  return card;
 }
 
 describe('AudioImport', () => {
@@ -50,7 +49,7 @@ describe('AudioImport', () => {
   it('goes from a file to a reviewed draft and saves it without opening', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
-    render(<AudioImport open onCancel={() => {}} onSave={onSave} />);
+    render(<AudioImport onSave={onSave} />);
     await toReview(user);
     expect(screen.getByTestId('audio-summary')).toHaveTextContent('16 notes in 2 bars · 120 BPM · 4/4');
     /* the drum model ran: no "basic detector" note */
@@ -62,12 +61,15 @@ describe('AudioImport', () => {
     expect(doc.title).toBe('My Groove (draft)');
     expect(doc.pattern.kick).toEqual([0, 8, 16, 24]);
     expect(doc.pattern.snare).toEqual([4, 12, 20, 28]);
+    /* the page starts over: the audio is dropped */
+    expect(screen.getByRole('button', { name: 'Choose an audio file' })).toBeInTheDocument();
+    expect(screen.queryByText('My Groove')).toBeNull();
   });
 
   it('“Save & open” asks for the editor', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
-    render(<AudioImport open onCancel={() => {}} onSave={onSave} />);
+    render(<AudioImport onSave={onSave} />);
     await toReview(user);
     await user.click(screen.getByRole('button', { name: 'Save & open' }));
     expect(onSave.mock.calls[0]![1]).toBe(true);
@@ -76,7 +78,7 @@ describe('AudioImport', () => {
   it('changes the draft with the review controls', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
-    render(<AudioImport open onCancel={() => {}} onSave={onSave} />);
+    render(<AudioImport onSave={onSave} />);
     await toReview(user);
     await user.click(screen.getByRole('button', { name: '×2' }));
     expect(screen.getByTestId('audio-summary')).toHaveTextContent('240 BPM');
@@ -92,7 +94,7 @@ describe('AudioImport', () => {
 
   it('checks the part before analysing', async () => {
     const user = userEvent.setup();
-    render(<AudioImport open onCancel={() => {}} onSave={() => {}} />);
+    render(<AudioImport onSave={() => {}} />);
     await user.upload(screen.getByTestId('audio-file'), wav());
     await screen.findByText('My Groove');
     const to = screen.getByLabelText('To (s)');
@@ -106,42 +108,40 @@ describe('AudioImport', () => {
     expect(screen.getByRole('button', { name: 'Analyse' })).toBeDisabled();
   });
 
-  it('Cancel closes without saving', async () => {
+  it('Back goes to the part; “Choose another file” starts over; nothing is saved', async () => {
     const user = userEvent.setup();
-    const onCancel = vi.fn();
     const onSave = vi.fn();
-    render(<AudioImport open onCancel={onCancel} onSave={onSave} />);
+    render(<AudioImport onSave={onSave} />);
     await toReview(user);
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(onCancel).toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByText('My Groove')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Analyse' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Choose another file' }));
+    expect(screen.getByRole('button', { name: 'Choose an audio file' })).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('Enter in “To” analyses', async () => {
+    const user = userEvent.setup();
+    render(<AudioImport onSave={() => {}} />);
+    await user.upload(screen.getByTestId('audio-file'), wav());
+    await screen.findByText('My Groove');
+    await user.type(screen.getByLabelText('To (s)'), '{Enter}');
+    expect(await screen.findByTestId('audio-summary')).toBeInTheDocument();
   });
 });
 
-describe('Sheets page + Import audio', () => {
-  function Library({ onOpen }: { onOpen: (id: string) => void }) {
-    const [sheets, setSheets] = useState<Sheet[]>([]);
-    return <SheetLibrary sheets={sheets} onSheetsChange={setSheets} onOpen={onOpen} />;
-  }
-  it('saves the draft to the Sheets list, with a toast', async () => {
-    const user = userEvent.setup();
-    const onOpen = vi.fn();
-    render(<Library onOpen={onOpen} />);
-    await user.click(screen.getByRole('button', { name: 'Import audio' }));
-    await toReview(user);
-    await user.click(screen.getByRole('button', { name: 'Save to Sheets' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getAllByText('My Groove (draft)').length).toBeGreaterThan(0);
+describe('Sheets page after the move to its own tab', () => {
+  it('has no Import audio button and shows a notice as a toast', () => {
+    const { rerender } = render(<SheetLibrary sheets={[]} />);
+    expect(screen.queryByRole('button', { name: 'Import audio' })).toBeNull();
+    rerender(<SheetLibrary sheets={[]} notice={{ key: 1, title: 'Saved to Sheets', message: 'My Groove (draft)' }} />);
     expect(screen.getByText('Saved to Sheets')).toBeInTheDocument();
-    expect(onOpen).not.toHaveBeenCalled();
+    expect(screen.getByText('My Groove (draft)')).toBeInTheDocument();
   });
-  it('“Save & open” saves and opens it', async () => {
-    const user = userEvent.setup();
-    const onOpen = vi.fn();
-    render(<Library onOpen={onOpen} />);
-    await user.click(screen.getByRole('button', { name: 'Import audio' }));
-    await toReview(user);
-    await user.click(screen.getByRole('button', { name: 'Save & open' }));
-    expect(onOpen).toHaveBeenCalledTimes(1);
+  it('uniqueTitle never reuses a name', () => {
+    const at = (title: string): Sheet => ({ id: title, title }) as Sheet;
+    expect(uniqueTitle([at('Groove')], 'Other')).toBe('Other');
+    expect(uniqueTitle([at('Groove'), at('Groove (1)')], 'Groove')).toBe('Groove (2)');
   });
 });

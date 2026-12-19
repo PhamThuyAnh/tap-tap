@@ -5,6 +5,7 @@ export const vi: Strings = {
   nav: {
     metronome: 'METRONOME',
     sheets: 'SHEETS',
+    audio: 'NHẬP AUDIO',
     lang: 'Ngôn ngữ',
     shortcuts: 'Phím tắt',
     main: 'Điều hướng chính',
@@ -27,8 +28,8 @@ export const vi: Strings = {
     {
       page: 'metronome',
       target: '.tt-nav__links',
-      title: 'Hai trang',
-      text: 'Metronome để tập theo tiếng click; Sheets để soạn groove trống. Dữ liệu nằm trên trình duyệt này.',
+      title: 'Ba trang',
+      text: 'Metronome để tập theo tiếng click; Sheets để soạn groove trống; Nhập audio để biến một bản thu thành sheet nháp. Dữ liệu nằm trên trình duyệt này.',
     },
     {
       page: 'metronome',
@@ -163,6 +164,12 @@ export const vi: Strings = {
       text: 'Thêm chỗ để soạn. Phím tắt vẫn hoạt động; “Hiện thanh công cụ” để mở lại.',
     },
     { page: '*', target: '.tt-nav__look', title: 'Giao diện', text: 'Bảng màu và bật/tắt phím tắt hiển thị trên nút.' },
+    {
+      page: 'audio',
+      target: '#tt-page-audio .app-aimp__file',
+      title: 'Chọn một bản thu',
+      text: 'Chọn file MP3, WAV, OGG, M4A hoặc FLAC rồi chọn đoạn cần chép (tối đa 120 giây). Trống được nhận diện ngay trên máy này; chỉ sheet được lưu lại.',
+    },
     { page: '*', target: '.tt-nav__help', title: 'Hướng dẫn này', text: 'Mở lại bất cứ lúc nào từ đây.' },
   ],
   shortcuts: {
@@ -265,8 +272,6 @@ export const vi: Strings = {
     close: 'Đóng',
   },
   audio: {
-    open: 'Nhập audio',
-    openTip: 'Chuyển một bản thu thành sheet nháp',
     title: 'Nhập audio',
     intro:
       'tap&tap nghe nhịp và tiếng trống rồi viết thành một sheet nháp để bạn sửa tiếp. Kết quả tốt nhất khi tiếng trống to và rõ; với bản phối dày, bạn sẽ phải sửa nhiều hơn.',
@@ -318,6 +323,7 @@ export const vi: Strings = {
     saveOpen: 'Lưu & mở',
     cancel: 'Huỷ',
     back: 'Quay lại',
+    another: 'Chọn file khác',
     savedT: 'Đã lưu vào Sheets',
   },
   editor: {

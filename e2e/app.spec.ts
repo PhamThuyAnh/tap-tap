@@ -161,7 +161,7 @@ test.describe('sheets', () => {
     expect(json.sheet.title).toBe('Funk 16ths');
     expect(json.sheet.id).toBeUndefined();
 
-    await page.locator('input[type=file]').setInputFiles(file);
+    await page.locator('#tt-page-sheets input[type=file]').setInputFiles(file);
     await expect(page.locator('.tt-toast--success')).toContainText('Sheet imported');
     await expect(page.locator('.tt-scard')).toHaveCount(5);
     await expect(page.locator('.tt-scard__link').first()).toHaveText('Funk 16ths (1)');
@@ -170,7 +170,7 @@ test.describe('sheets', () => {
     /* a wrong file type is refused with a message and nothing changes */
     const bad = path.join(dir, 'notes.json');
     fs.writeFileSync(bad, '{}');
-    await page.locator('input[type=file]').setInputFiles(bad);
+    await page.locator('#tt-page-sheets input[type=file]').setInputFiles(bad);
     await expect(page.locator('.tt-toast--danger')).toContainText('Only .taptap.json files');
     await expect(page.locator('.tt-scard')).toHaveCount(5);
   });
@@ -188,26 +188,29 @@ test.describe('import audio', () => {
     return file;
   }
 
-  test('turns a recording into a draft sheet, saves it to Sheets, and “Save & open” opens the editor', async ({
+  test('has its own tab: a recording becomes a draft sheet, “Save to Sheets” shows it in Sheets, “Save & open” opens the editor', async ({
     page,
   }) => {
     const file = recording();
     await open(page);
     await page.click('[data-page="sheets"]');
     await expect(page.locator('.tt-scard')).toHaveCount(4);
+    /* the Sheets page no longer has an Import audio button: it is a tab beside Metronome and Sheets */
+    await expect(page.locator('#tt-page-sheets').getByRole('button', { name: 'Import audio' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Import audio' }).click();
-    const dlg = page.getByRole('dialog', { name: 'Import audio' });
-    await dlg.getByTestId('audio-file').setInputFiles(file);
-    await expect(dlg.getByText('Funk loop')).toBeVisible();
-    await dlg.getByRole('button', { name: 'Analyse' }).click();
-    const summary = dlg.getByTestId('audio-summary');
+    await page.click('[data-page="audio"]');
+    const card = page.locator('#tt-page-audio').getByRole('region', { name: 'Import audio' });
+    await card.getByTestId('audio-file').setInputFiles(file);
+    await expect(card.getByText('Funk loop')).toBeVisible();
+    await card.getByRole('button', { name: 'Analyse' }).click();
+    const summary = card.getByTestId('audio-summary');
     await expect(summary).toContainText('96 BPM · 4/4', { timeout: 30_000 });
     await expect(summary).toContainText('in 8 bars');
     /* the drum model did it (no "basic detector" note) */
-    await expect(dlg.getByTestId('audio-basic')).toHaveCount(0);
-    await dlg.getByRole('button', { name: 'Save to Sheets' }).click();
-    await expect(dlg).toBeHidden();
+    await expect(card.getByTestId('audio-basic')).toHaveCount(0);
+    await card.getByRole('button', { name: 'Save to Sheets' }).click();
+    /* to the Sheets tab, with a toast and the draft first */
+    await expect(page.locator('[data-page="sheets"]')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('.tt-toast--success')).toContainText('Saved to Sheets');
     await expect(page.locator('.tt-scard')).toHaveCount(5);
     await expect(page.locator('.tt-scard__link').first()).toHaveText('Funk loop (draft)');
@@ -231,12 +234,15 @@ test.describe('import audio', () => {
     await page.click('[data-page="sheets"]');
     await expect(page.locator('.tt-scard__link').first()).toHaveText('Funk loop (draft)');
 
-    /* the same file again, "Save & open": a unique name, straight into the editor with the notes in place */
-    await page.getByRole('button', { name: 'Import audio' }).click();
-    await dlg.getByTestId('audio-file').setInputFiles(file);
-    await dlg.getByRole('button', { name: 'Analyse' }).click();
-    await expect(dlg.getByTestId('audio-summary')).toContainText('96 BPM', { timeout: 30_000 });
-    await dlg.getByRole('button', { name: 'Save & open' }).click();
+    /* the Import audio page started over after the save; the same file again, "Save & open": a unique name, straight
+       into the editor with the notes in place */
+    await page.click('[data-page="audio"]');
+    await expect(card.getByRole('button', { name: 'Choose an audio file' })).toBeVisible();
+    await card.getByTestId('audio-file').setInputFiles(file);
+    await card.getByRole('button', { name: 'Analyse' }).click();
+    await expect(card.getByTestId('audio-summary')).toContainText('96 BPM', { timeout: 30_000 });
+    await card.getByRole('button', { name: 'Save & open' }).click();
+    await expect(page.locator('[data-page="sheets"]')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('.tt-editor')).toBeVisible();
     await expect(page.locator('.tt-editor__title')).toHaveValue('Funk loop (draft) (1)');
     await expect(page.locator('.tt-pad.is-on').first()).toBeVisible();
@@ -246,27 +252,38 @@ test.describe('import audio', () => {
     const file = recording();
     await page.route('**/models/adtof/frame_rnn.bin', (r) => r.fulfill({ status: 404 }));
     await open(page);
-    await page.click('[data-page="sheets"]');
-    await page.getByRole('button', { name: 'Import audio' }).click();
-    const dlg = page.getByRole('dialog', { name: 'Import audio' });
-    await dlg.getByTestId('audio-file').setInputFiles(file);
-    await dlg.getByRole('button', { name: 'Analyse' }).click();
-    await expect(dlg.getByTestId('audio-summary')).toContainText('96 BPM · 4/4', { timeout: 30_000 });
-    await expect(dlg.getByTestId('audio-basic')).toContainText('basic detector');
+    await page.click('[data-page="audio"]');
+    const card = page.locator('#tt-page-audio').getByRole('region', { name: 'Import audio' });
+    await card.getByTestId('audio-file').setInputFiles(file);
+    await card.getByRole('button', { name: 'Analyse' }).click();
+    await expect(card.getByTestId('audio-summary')).toContainText('96 BPM · 4/4', { timeout: 30_000 });
+    await expect(card.getByTestId('audio-basic')).toContainText('basic detector');
   });
 
-  test('Cancel on the review saves nothing', async ({ page }) => {
+  test('Back and “Choose another file” save nothing', async ({ page }) => {
     const file = recording();
     await open(page);
+    await page.click('[data-page="audio"]');
+    const card = page.locator('#tt-page-audio').getByRole('region', { name: 'Import audio' });
+    await card.getByTestId('audio-file').setInputFiles(file);
+    await card.getByRole('button', { name: 'Analyse' }).click();
+    await expect(card.getByTestId('audio-summary')).toBeVisible({ timeout: 30_000 });
+    await card.getByRole('button', { name: 'Back' }).click();
+    await card.getByRole('button', { name: 'Choose another file' }).click();
+    await expect(card.getByRole('button', { name: 'Choose an audio file' })).toBeVisible();
     await page.click('[data-page="sheets"]');
-    await page.getByRole('button', { name: 'Import audio' }).click();
-    const dlg = page.getByRole('dialog', { name: 'Import audio' });
-    await dlg.getByTestId('audio-file').setInputFiles(file);
-    await dlg.getByRole('button', { name: 'Analyse' }).click();
-    await expect(dlg.getByTestId('audio-summary')).toBeVisible({ timeout: 30_000 });
-    await dlg.getByRole('button', { name: 'Cancel' }).click();
-    await expect(dlg).toBeHidden();
     await expect(page.locator('.tt-scard')).toHaveCount(4);
+  });
+
+  test('on a phone the three tabs fit on their own row and the page does not shift', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page);
+    await page.click('[data-page="audio"]');
+    await expect(page.locator('#tt-page-audio .tt-phead__title')).toBeInViewport();
+    for (const id of ['metronome', 'sheets', 'audio'])
+      await expect(page.locator(`[data-page="${id}"]`)).toBeInViewport({ ratio: 1 });
+    const left = await page.locator('.tt-nav__logo').evaluate((e) => e.getBoundingClientRect().left);
+    expect(left).toBeGreaterThanOrEqual(0);
   });
 });
 

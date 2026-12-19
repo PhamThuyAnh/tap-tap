@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppFooter } from '@/components/AppFooter/AppFooter';
+import { AudioImport } from '@/components/AudioImport/AudioImport';
 import { AppShell } from '@/components/AppShell/AppShell';
 import { Dialog } from '@/components/Dialog/Dialog';
 import { Metronome } from '@/components/Metronome/Metronome';
 import { PageHeader } from '@/components/PageHeader/PageHeader';
 import { SheetEditor } from '@/components/SheetEditor/SheetEditor';
-import { SheetLibrary } from '@/components/SheetLibrary/SheetLibrary';
+import { SheetLibrary, uniqueTitle } from '@/components/SheetLibrary/SheetLibrary';
 import { ShortcutBar } from '@/components/ShortcutBar/ShortcutBar';
 import { loadSheets, saveSheet, saveSheets } from '@/data/db';
+import { newId } from '@/data/sheetFile';
 import { RETIRED_SAMPLES, SAMPLE_SHEETS } from '@/data/presets';
 import { type EditorLayout, type EditorPanel, type Lang, type Page, type Sheet, type SheetData } from '@/data/types';
 import { detectLang, isTouch } from '@/lib/dom';
@@ -26,6 +28,7 @@ export function App() {
   const [sheets, setSheetsState] = useState<Sheet[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
+  const [notice, setNotice] = useState<{ key: number; title: string; message?: string }>();
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
 
   useEffect(() => savePrefs(prefs), [prefs]);
@@ -86,6 +89,24 @@ export function App() {
   const onChange = (id: string, doc: SheetData): void => {
     setSheetsState((prev) => (prev ? prev.map((s) => (s.id === id ? { ...s, ...doc, id } : s)) : prev));
   };
+  /* a draft from the Import audio page: first in the library, under a name no other sheet has; then the Sheets page
+     shows it (a toast), or its editor for "Save & open". Writing the whole list also keeps the edits of an editor
+     that was open there (they are in the list already, see onChange). */
+  function saveAudio(doc: SheetData, openAfter: boolean): void {
+    const all = sheetsRef.current || [];
+    const now = new Date().toISOString();
+    const s: Sheet = {
+      ...doc,
+      id: newId(),
+      title: uniqueTitle(all, doc.title || c.untitled),
+      created: now,
+      updated: now,
+    };
+    setSheets([s, ...all]);
+    setOpen(openAfter ? s.id : null);
+    if (!openAfter) setNotice({ key: Date.now(), title: t(lang).audio.savedT, message: s.title });
+    setPage('sheets');
+  }
   const onSave = async (id: string, doc: SheetData): Promise<void> => {
     const sheet: Sheet = { ...doc, id };
     await saveSheet(sheet);
@@ -150,9 +171,15 @@ export function App() {
               samples={SAMPLE_SHEETS}
               view={prefs.view || 'grid'}
               onViewChange={(v) => setPref('view', v)}
+              notice={notice}
             />
           )
         }
+        audio={(l) => (
+          <div className="app-audio">
+            <AudioImport lang={l} onSave={saveAudio} />
+          </div>
+        )}
       />
       <Dialog
         open={help}
