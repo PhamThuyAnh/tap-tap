@@ -63,6 +63,39 @@ describe('toSheet', () => {
     );
     expect(doc.pattern.snare).toEqual([4]);
   });
+  it('writes one of hi-hat, ride and crash on a step, the crash before a louder hi-hat or ride', () => {
+    const { doc, counts } = toSheet(
+      analysis([
+        ...rock(),
+        hit(0, 'crash', { strength: 0.9 }),
+        hit(0, 'ride', { strength: 1.2 }),
+        hit(8, 'ride', { strength: 1.2 }),
+        hit(8, 'hihat', { strength: 0.8 }),
+      ]),
+      review(),
+      'x',
+    );
+    expect(doc.pattern.crash).toEqual([0]);
+    expect(doc.pattern.ride).toEqual([8]);
+    expect(doc.pattern.hihat).not.toContain(0);
+    expect(doc.pattern.hihat).not.toContain(8);
+    expect(counts.hihat).toBe(6);
+  });
+  it('writes at most two hand-struck notes on a step, the strongest, and the kick besides', () => {
+    const { doc } = toSheet(
+      analysis([...rock(), hit(4, 'crash', { strength: 1.5 }), hit(4, 'tom1', { strength: 0.9 })]),
+      review(),
+      'x',
+    );
+    /* step 4: kick? no — snare (1), crash (1.5), tom1 (0.9), hi-hat (0.6): snare and crash stay */
+    expect(doc.pattern.crash).toEqual([4]);
+    expect(doc.pattern.snare).toContain(4);
+    expect(doc.pattern.tom1 ?? []).not.toContain(4);
+    expect(doc.pattern.hihat).not.toContain(4);
+    /* step 0: kick and hi-hat, nothing dropped */
+    expect(doc.pattern.kick).toContain(0);
+    expect(doc.pattern.hihat).toContain(0);
+  });
   it('leaves out hits under the sensitivity and lanes that are switched off', () => {
     const hits = [...rock(), hit(6, 'snare', { strength: 0.05 })];
     expect(toSheet(analysis(hits), review({ sensitivity: 0.1 }), 'x').doc.pattern.snare).not.toContain(6);
@@ -118,9 +151,9 @@ describe('toSheet', () => {
     expect(doc.bars).toBe(3);
   });
   it('stops at the bar limit', () => {
-    const long = Array.from({ length: 400 }, (_, i) => 1 + i * 0.5);
+    const long = Array.from({ length: (MAX_BARS + 10) * 4 }, (_, i) => 1 + i * 0.5);
     const hits = long.map((t) => ({ t, cls: 'kick' as const, strength: 1, level: 1 }));
-    const { doc } = toSheet({ ...analysis(hits, long), duration: 201 }, review(), 'x');
+    const { doc } = toSheet({ ...analysis(hits, long), duration: long.length * 0.5 + 2 }, review(), 'x');
     expect(doc.bars).toBe(MAX_BARS);
     expect(Math.max(...doc.pattern.kick!)).toBeLessThan(MAX_BARS * 16);
   });

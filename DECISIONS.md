@@ -184,6 +184,27 @@ editor writes one sheet 600 ms after the last edit.
   compressor cut about 9 dB even far below its threshold. The sheet editor's click is unchanged, to keep its balance
   against the drums.
 
+- **Open hi-hat a little quieter** (owner, 19 Dec 2026): `SAMPLE_MIX.hihatOpen` 0.28 → 0.23 (about −1.7 dB); the
+  synthesised fallback voice is scaled the same (peak 2.2 → 1.8, noise 0.2 → 0.16).
+- **The kit balanced by loudness, and about 2 dB louder** (owner, 19 Dec 2026: first "everything one step louder
+  except crash 1", then "balance it so that no sound drowns another"). Measured offline — each recorded sample
+  alone at normal velocity, and the loudest chords, through a copy of the drum bus (`e2e/.screenshots/voices.mjs`,
+  `chord2.mjs`, git-ignored): simply raising every `SAMPLE_MIX` level ×1.25 changed nothing audible, the bus
+  compressor (−14 dB, 4:1) gave it all back (+0.3 dB), and the loudest chords (accented kick and snare with a
+  cymbal) already sat at −0.3 dBFS, so there was no headroom to turn up. Before, over the first 300 ms, tom 2 and
+  the floor tom were 3–3.5 dB louder than the snare, the crash 1.3 dB louder than the snare and, ringing 2.6 s,
+  3.5 dB louder over a second; the ride was 10 dB under the snare, its bell only 2.4 dB under. Now: kick 1 dB over
+  the snare; tom 1, tom 2 and the floor tom about 1 dB under it; the crashes 2.3 dB under it at the hit and level
+  with it over a second; the ride 8 dB under, its bell 4.5 dB over the ride; closed hi-hat 10 dB under the snare,
+  open 1 dB over closed (the owner had asked for a little less open hi-hat), pedal 10.5 dB under; cross stick 6 dB
+  under. A limiter (−2 dB, 20:1, 1 ms attack) follows the bus gain (now 1.0): the kit plays about 2.3 dB louder
+  than before and the loudest chords peak at −0.1 to −0.4 dBFS instead of clipping (at −1 dB they clipped). The
+  metronome's own click is a separate path and unchanged; the editor's click is now 2 dB under the drums where it
+  was level.
+- **Crash 1 quieter** (owner, 19 Dec 2026): `SAMPLE_MIX.crash` 0.33 → 0.25 (−2.4 dB). Measured through the bus
+  (`voices.mjs`): peak −6.7 → −9.0 dBFS; over the first 300 ms 4.7 dB under the snare (was 2.3), over a second
+  2.6 dB under it (was level). Crash 2 was not asked about and stays at 0.38 (2 dB under the snare at the hit).
+
 ## Import audio (Dec 2026)
 
 **Signal processing, not a model.** The owner asked for a feature that is pure code logic: no AI per session, no
@@ -216,7 +237,7 @@ bars of "Funk groove & break". The review offers ×2 / ÷2 and a typed BPM for o
 and noise a lot like a ride. A drum that is under 30–45 % of the loudest drum at the same onset is treated as bleed.
 
 **Limits accepted for now:** 4/4, 3/4, 2/4 only (6/8 needs an eighth-note beat unit), straight 1/16 grid (no
-triplets/swing), up to 120 s per analysis and 64 bars per draft, hi-hat pedal / cross stick / crash 2 / ride bell
+triplets/swing), up to 120 s per analysis and 64 bars per draft (lifted to ten minutes and 256 bars on 19 Dec 2026, see below), hi-hat pedal / cross stick / crash 2 / ride bell
 not written (pedal) or folded into snare / crash / ride.
 
 **Dialog grew an optional third action** (`altLabel`/`onAlt`/`altDisabled`) and `confirmDisabled`/`hideConfirm`, so
@@ -400,6 +421,93 @@ audio button left the Sheets header.
   three, focusing the third tab scrolled the whole app sideways. The tabs now get their own row under the logo and the
   tools, and `.tt-app` uses `overflow: clip` (a `hidden` box can still be scrolled by focus).
 - Tour: "Two pages" became "Three pages", plus one step on the Import audio page (the file button).
+- **The page fits the window, like the metronome's** (owner, 19 Dec 2026: the review step scrolled on a 1490×824
+  window, its card being one 720 px column of six fields). The block (header + card) now sits in the middle of the
+  page (`.app-audio`: full height, `align-content: safe center`, so a window too short still scrolls from the top);
+  the card is as wide as the metronome's, up to 1100 px, and from 680 px of card width the review runs in two
+  columns (`.app-aimp__col`: tempo, bar 1, sensitivity | drums to write, the count, the notes; a rule between them
+  as in the metronome card). From / To stay a 560 px pair so they do not stretch across the wide card. Measured in
+  the browser with a 117 s recording (git-ignored `e2e/.screenshots/aimp-fit.mjs`): no overflow at any step at
+  1490×824, 1280×720, 1920×1080, 1024×768 (two columns) and 820×1180 (one column).
+- **A warning before the file is chosen** (owner, 19 Dec 2026): a callout (`.app-aimp__warn`, the `alert` icon on the
+  accent tone, `role="note"`) on the first step says to use audio where the drums are loud and clear (a drum cover,
+  a practice recording, a drums-only track), and that the sheet is a reference, never an exact transcription of the
+  song, to be listened back and fixed in the editor. The intro used to say the first half in passing ("it works
+  best when the drums are loud and clear; in a busy mix expect more to fix"); the owner found the two texts
+  repeating each other, so the intro is now the one sentence on what the page does and the callout carries the
+  advice. The page still fits the window at 1490×824; on a phone the callout wraps to seven lines.
+
+## Playback keeps up on long sheets; the tempo's octave; what two hands can play (19 Dec 2026)
+
+- **Playhead and kit late on an imported draft** (reported: after Save & open, the staff cursor and the drum kit ran
+  behind the sound). Measured with a Playwright probe (the audio time of each step against the audio clock when the
+  DOM changed; `e2e/.screenshots/lag.mjs`, git-ignored): with all three sections shown, every lane of the pads is one
+  row over every bar of the sheet, so each step redrew all ~7,500 pads of a 47-bar draft — 300 ms tasks in the dev
+  build, staff lag median 73 ms (p90 133, max 206) and the sound itself scheduled late (lead down to −8 ms); 34 ms
+  median in the production build. Fix: `PadRow` renders a memoised `PadBar` per bar (and `HeadBar` for the counts),
+  which gets `playhead` / `cursor` only when they fall inside it, so a step redraws two bars per lane. After: dev
+  34 ms median (p90 46, max 65, one long task of 56 ms); production 16 ms median (p90 26, max 35); the 16-bar default
+  sheet in production 15 ms. The ~15 ms left is one React commit and layout per step.
+
+- **Fast songs read at half their tempo** (reported: at 166 BPM, double kicks and double snares came out spread apart
+  and short of notes). Autocorrelation scored 83 BPM over 166 (a groove repeats every beat and every two beats alike,
+  and the prior around 120 BPM sits between them), so the 1/16 grid was really a 1/8 grid: 16th-note doubles were
+  written an 8th apart, or merged onto one step. `resolveOctave` (analyzeModel.ts): when the double of the chosen
+  tempo is among the candidates and, at that double, most snare onsets (ADTOF-level, weighted) have another two
+  beats later and next to none one beat later — a backbeat — the double is taken. Only the double, never the half: a
+  half-time groove (snare on 3) read at half tempo would look like a backbeat and must stay. A slow song whose snare
+  really plays every beat is now written at the double with a backbeat: the same music, the usual notation.
+  Synthetic check (166 BPM, 8 bars, double kicks on 1 and 3, double snares on 4, over a band): 83 → 166 BPM, kick
+  40/40 and snare 32/32 on their steps. MDB pop / rock, full mix: tempo right 87 % → 93 %, beat F 0.95 → 0.97,
+  downbeat F 0.84 → 0.86, onset F unchanged (0.93).
+
+- **What two hands can play** (reported: snare + crash + hi-hat on one step, open and closed hi-hat together, ride and
+  ride bell together are impossible). `playable` (quantize.ts), applied on every review change: on one step at most
+  one of hi-hat / ride / crash is written — the crash first, else the stronger (the hand that keeps time is the one
+  that moves to the crash, and a hi-hat or ride "hit" under a crash is the crash's wash) — then at most two
+  hand-struck notes in all (snare, toms, the cymbal), the strongest; the kick is a foot and always stays. Open and
+  closed hi-hat cannot coincide by construction (one hi-hat lane, one mark per step), and ride bell, crash 2, cross
+  stick and the hi-hat pedal are not written at all (folded into ride, crash, snare, nothing). Dropped notes are also
+  left out of the evaluation's written hits. MDB onset F unchanged at 0.93: what was dropped was wrong or
+  unannotated.
+
+## Whole songs: ten minutes and 256 bars (19 Dec 2026)
+
+The owner asked whether the 120 s limit could go. What it protected, measured before lifting it:
+
+- **Time and memory grow linearly** with the length (every stage is linear in frames, the grid fit included). Ten
+  minutes of music (a synthetic 238-bar funk loop over a band; production build, 8 cores): analysed in 4.1 s, 5,500
+  notes in 239 bars. While it works the browser holds the mono samples (176 KB a second, 106 MB for ten minutes) and
+  the model's spectrogram with its percussive part (70 KB a second); the decoded file itself (the browser's
+  AudioBuffer, 212 MB for a ten-minute stereo MP3) was already held whole, limit or not. The DSP fallback keeps two
+  finer spectrograms (0.35 MB a second each): heavy for ten minutes, but it only runs when the model cannot.
+- **The one-tempo grid on long sections.** `fitGrid` searched the beat period in steps of 0.05 %; on ten minutes at
+  240 BPM the best such period leaves the last beats a whole 1/16 off (synthetic onset curve, git-ignored
+  `e2e/.screenshots/longgrid.ts`: beat error 6.2 frames in the middle, 25 at the end). The three best (period, phase)
+  pairs are now refined in period steps of 0.005 % as well (0.03 s more on ten minutes): 0.10 / 0.07 frames. 70, 120
+  and 180 BPM were within 0.3 frames before and after (the drift windows absorb what the period search leaves).
+- **The editor with a whole song.** The pads strip (all three sections shown) was one row of every bar: a 256-bar
+  sheet would be 40,000 pads. It now shows a page of 32 bars that follows the cursor and the playhead, as the staff
+  already did. With the memoised pad bars (above), playing a 239-bar draft costs no long task: staff cursor 13 ms
+  behind the sound, kit 14 ms (production build).
+- So `MAX_SECTION` is 600 s and `MAX_BARS` 256 (ten minutes at 100 BPM; a six-minute song at 166 BPM); the part
+  proposed after decoding is the whole file, up to the limit, instead of its first 60 s. The two constants remain
+  as the guard for memory on small devices and can be raised again.
+
+## The folded pads' rail sits under the drum kit (19 Dec 2026)
+
+Each section folds toward its own edge and leaves a rail there: staff to the left, drum kit to the right, pads
+downward. The pads' rail was a sticky strip across the whole bottom of the page, even with the staff on the left
+and the kit on the right; the owner wanted it under the drum kit, as wide as the kit. Now, when the kit is shown
+(staff + kit, or the kit alone), the kit card and the rail share one column of the pinned height
+(`.tt-editor__kitcol`: the kit, a 12 px gap, the 44 px rail; sticky as the kit card was), so the kit card is 56 px
+shorter than the column and the staff's minimum height and the splitter are the full pinned height again. With no
+kit on screen (staff alone, or nothing) the strip across the bottom stays: there is nothing to line up under. The
+rail's height is written `44px / var(--u)` because rails are drawn at the UI scale (`zoom`), like the pinned rails'
+offsets. Checked in the browser at 1760×1030 (UI scale 1.14) and 1280×760 (0.85): the rail's edges match the kit
+card's, it stays put while the staff scrolls, clicking it brings the pads back (git-ignored
+`e2e/.screenshots/railkit.mjs`; it clicks through the DOM, because Playwright's own click scrolls a button near the
+bottom edge into view and drags the page track sideways, which a user's click never does).
 
 ## Code structure
 

@@ -38,9 +38,18 @@ function drumOut(ctx: AudioContext): AudioNode {
     comp.attack.value = 0.003;
     comp.release.value = 0.2;
     const g = ctx.createGain();
-    g.gain.value = 0.9;
+    g.gain.value = 1;
     comp.connect(g);
-    g.connect(ctx.destination);
+    /* a limiter after the bus: the kit plays about 2 dB louder than through the compressor alone, and the loudest
+       chords (accented kick and snare with a cymbal) stay under full scale instead of just reaching it */
+    const lim = ctx.createDynamicsCompressor();
+    lim.threshold.value = -2;
+    lim.knee.value = 0;
+    lim.ratio.value = 20;
+    lim.attack.value = 0.001;
+    lim.release.value = 0.05;
+    g.connect(lim);
+    lim.connect(ctx.destination);
     const len = Math.floor(ctx.sampleRate * 2.5);
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = buf.getChannelData(0);
@@ -177,8 +186,8 @@ export const DRUM_VOICE: Record<DrumVoiceId, Voice> = {
     dNoise(c, t, o, { type: 'highpass', f: 9000, peak: v * 0.18, d: 0.04 });
   },
   hihatOpen: (c, t, v, o) => {
-    dMetal(c, t, o, { base: 40, bp: 9500, q: 0.8, hp: 6500, peak: v * 2.2, d: 0.42 });
-    dNoise(c, t, o, { type: 'highpass', f: 8000, peak: v * 0.2, d: 0.35 });
+    dMetal(c, t, o, { base: 40, bp: 9500, q: 0.8, hp: 6500, peak: v * 1.8, d: 0.42 });
+    dNoise(c, t, o, { type: 'highpass', f: 8000, peak: v * 0.16, d: 0.35 });
   },
   hhpedal: (c, t, v, o) => {
     dMetal(c, t, o, { base: 38, bp: 8000, q: 1.2, hp: 5500, peak: v * 2.4, a: 0.004, d: 0.035 });
@@ -269,21 +278,24 @@ export function loadDrumSamples(ctx: AudioContext): void {
 }
 onAudioWarm((c) => loadDrumSamples(c));
 
-/** level of each recorded sample in the kit (samples are peak-normalised) */
+/** level of each recorded sample in the kit (samples are peak-normalised). Balanced by loudness on 19 Dec 2026
+    (DECISIONS.md): kick and snare lead, the toms a touch under the snare, crash 1 about 4.5 dB under it (the owner
+    asked for it quieter) and crash 2 about 2 dB under, the ride some 8 dB under and its bell 4 dB over the ride,
+    the hi-hats 9–10 dB under the snare. */
 export const SAMPLE_MIX: Record<DrumVoiceId, number> = {
-  kick: 1.45,
-  snare: 0.85,
-  xstick: 0.75,
-  tom1: 0.8,
-  tom2: 0.82,
-  floor: 0.85,
-  hihat: 0.19,
-  hihatOpen: 0.28,
-  hhpedal: 0.2,
-  crash: 0.5,
-  crash2: 0.5,
-  ride: 0.42,
-  ridebell: 0.45,
+  kick: 1.81,
+  snare: 1.06,
+  xstick: 1.3,
+  tom1: 1.0,
+  tom2: 0.56,
+  floor: 0.5,
+  hihat: 0.26,
+  hihatOpen: 0.25,
+  hhpedal: 0.22,
+  crash: 0.25,
+  crash2: 0.38,
+  ride: 0.69,
+  ridebell: 0.47,
 };
 function playSample(ctx: AudioContext, out: AudioNode, voice: DrumVoiceId, t: number, v: number): boolean {
   let rate = 1;

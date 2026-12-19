@@ -5,8 +5,8 @@ import { type DrumMarks, type DrumPattern, type Meter, type SheetData } from '..
 import { type Analysis } from './analyze';
 import { DRUM_CLASSES, MIN_STRENGTH, type DrumClass, type DrumHit } from './detect';
 
-/** The most bars a transcription writes (the editor stays responsive; longer songs: pick a section). */
-export const MAX_BARS = 64;
+/** The most bars a transcription writes: a whole song (ten minutes at 100 BPM; the editor pages its pads). */
+export const MAX_BARS = 256;
 /** Time signatures the import offers (6/8 needs a different beat unit; not supported yet). */
 export const IMPORT_METERS: readonly Meter[] = ['4/4', '3/4', '2/4'];
 
@@ -171,6 +171,35 @@ export interface Transcription {
 
 const GHOST_LANES = new Set<string>(['snare', 'tom1', 'tom2', 'floor']);
 
+/* What a drummer can play at once: the kick is a foot; everything else is struck by two hands. On one step, at most
+   one of hi-hat / ride / crash is written (the hand that keeps time on the hi-hat or ride is the one that moves to
+   the crash, and a hi-hat or ride "hit" under a crash is the crash's wash), the crash first; then at most two
+   hand-struck notes in all, the strongest ones. */
+const HAND_LANES = new Set<DrumClass>(['snare', 'tom1', 'tom2', 'floor', 'hihat', 'crash', 'ride']);
+const CYMBAL_LANES = new Set<DrumClass>(['hihat', 'crash', 'ride']);
+/** Drops, in place, the notes two hands could not have played (see HAND_LANES); keys are `lane:step`. */
+export function playable<N extends { strength: number }>(notes: Map<string, N>): void {
+  const steps = new Map<number, Array<{ key: string; cls: DrumClass; s: number }>>();
+  for (const [key, n] of notes) {
+    const at = key.lastIndexOf(':');
+    const cls = key.slice(0, at) as DrumClass;
+    if (!HAND_LANES.has(cls)) continue;
+    const step = Number(key.slice(at + 1));
+    (steps.get(step) || steps.set(step, []).get(step)!).push({ key, cls, s: n.strength });
+  }
+  for (const hands of steps.values()) {
+    if (hands.length < 2) continue;
+    hands.sort((a, b) => b.s - a.s);
+    const cymbals = hands.filter((x) => CYMBAL_LANES.has(x.cls));
+    if (cymbals.length > 1) {
+      const keep = cymbals.find((x) => x.cls === 'crash') || cymbals[0]!;
+      for (const x of cymbals) if (x !== keep) notes.delete(x.key);
+    }
+    const left = hands.filter((x) => notes.has(x.key));
+    for (const x of left.slice(2)) notes.delete(x.key);
+  }
+}
+
 /** Writes the hits into a sheet with the review's choices. */
 /* Repetition prior: a drum part repeats bar after bar, so a hit on a step where that drum plays in most bars is
    more likely real (and a masked one worth keeping), and a lone hit on a step it never otherwise plays is more likely
@@ -249,19 +278,28 @@ export function toSheet(a: Analysis, o: ReviewOptions, title: string): Transcrip
   const found: Partial<Record<DrumClass, number>> = {};
   for (const x of kept) found[x.h.cls] = (found[x.h.cls] || 0) + 1;
 
-  type Note = { level: number; open: boolean };
+  type Note = { level: number; open: boolean; strength: number; hits: DrumHit[] };
   const notes = new Map<string, Note>();
-  let maxStep = -1;
-  const written: DrumHit[] = [];
   for (const { h, step } of kept) {
     if (!o.lanes[h.cls]) continue;
-    written.push(h);
     const key = h.cls + ':' + step;
     const prev = notes.get(key);
-    if (!prev || prev.level < h.level) notes.set(key, { level: h.level, open: !!h.open || !!prev?.open });
-    else if (h.open) prev.open = true;
-    maxStep = Math.max(maxStep, step);
+    if (!prev) notes.set(key, { level: h.level, open: !!h.open, strength: h.strength, hits: [h] });
+    else {
+      prev.hits.push(h);
+      prev.level = Math.max(prev.level, h.level);
+      prev.strength = Math.max(prev.strength, h.strength);
+      prev.open = prev.open || !!h.open;
+    }
   }
+  playable(notes);
+  let maxStep = -1;
+  const written: DrumHit[] = [];
+  for (const [key, n] of notes) {
+    written.push(...n.hits);
+    maxStep = Math.max(maxStep, Number(key.slice(key.lastIndexOf(':') + 1)));
+  }
+  written.sort((a, b) => a.t - b.t);
 
   const pattern: DrumPattern = {};
   const marks: DrumMarks = {};

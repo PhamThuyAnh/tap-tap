@@ -19,12 +19,12 @@ colour themes, no account.
   repeat bars, undo / redo, record a take in real time, metronome click while playing, reading mode, print / PDF.
   The three sections can be resized, swapped and folded; the layout adapts to what is shown.
 - **Import audio** (its own tab, beside Metronome and Sheets) — turn a recording (MP3, WAV, OGG, M4A, FLAC) into a
-  draft sheet: pick a part of up to two
-  minutes, tap&tap finds the tempo, the bars and the drums (kick, snare, hi-hat with open/closed, three toms, crash,
+  draft sheet: pick a part of up to ten
+  minutes (a whole song), tap&tap finds the tempo, the bars and the drums (kick, snare, hi-hat with open/closed, three toms, crash,
   ride, accents and ghost notes), lets you fix tempo (×2 / ÷2 / typed), bar 1, sensitivity and which drums to write,
   then **Save to Sheets** or **Save & open** in the editor. A small drum-transcription model (ADTOF, 1.8 MB, fetched
   once from this site) runs in the browser in Web Workers — no server, no account, no cost per use: the audio never
-  leaves the device and is not kept. About 2–3 s for two minutes of music; see
+  leaves the device and is not kept. About 2–3 s for two minutes of music on two cores, 4 s for a whole ten-minute song on eight; see
   [How audio import works](#how-audio-import-works).
 - **Look** — Practice room, Espresso, Neon, Royal, Volt and Orchid themes; a hidden sheet of music lights up
   under the mouse pointer; keycaps on every control can be switched off.
@@ -97,7 +97,7 @@ trained on other data (the ADTOF datasets), so MDB Drums is a fair test of it; t
 stricter threshold for toms) were made on half of the tracks and checked on the other half. Toms remain the weakest
 lane. Speed for 120 s of music in Chromium on a 2-core machine: 2.7 s (DSP fallback: 7.4 s); more cores, faster.
 Not supported yet: 6/8, swing and triplets (the grid is straight 1/16), tempo changes, hi-hat pedal, cross stick,
-crash 2 and ride bell (folded into snare, crash, ride).
+crash 2 and ride bell (folded into snare, crash, ride). What two hands can play is enforced on every step: one of hi-hat / ride / crash (the crash first) and at most two hand-struck notes, the kick besides. A song read at half its tempo (83 for 166) is corrected when the snare's backbeat says so.
 
 The lanes the model does not name are decided by rules measured the same way (matched onsets, pop / rock full
 mixes): open hi-hat 96 %, crash vs ride 97 %, which tom 100 % right. Speed, 120 s of music in Chromium: about 1 s

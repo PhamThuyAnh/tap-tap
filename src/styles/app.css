@@ -107,10 +107,19 @@ body {
 }
 
 /* Import audio (src/components/AudioImport) */
-/* its own page (the third tab): the page header, then one glass card like the metronome's */
+/* its own page (the third tab): the page header, then one glass card like the metronome's. Like the metronome page
+   it fits the window without scrolling: the block (header + card) sits in the middle of the page, the card is as
+   wide as the metronome's (up to 1100px), and on a wide card the review's fields run in two columns */
+.tt-app__inner:has(> .app-audio) {
+  height: 100%;
+}
 .app-audio {
-  max-width: 720px;
+  max-width: min(var(--fl-metro, 1040px), 1100px);
   margin: 0 auto;
+  min-height: 100%;
+  box-sizing: border-box;
+  display: grid;
+  align-content: safe center;
 }
 .app-aimp {
   display: grid;
@@ -120,6 +129,7 @@ body {
   margin-bottom: 0;
 }
 .app-aimp__card {
+  container-type: inline-size;
   display: grid;
   gap: var(--space-4);
   padding: clamp(20px, min(2.4vw, 3.6vh), 40px);
@@ -153,6 +163,25 @@ body {
   line-height: 18px;
   color: var(--ink-muted);
 }
+/* the warning before choosing a file: clear drums give a better sheet, and the sheet is a reference, not the song */
+.app-aimp__warn {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  justify-self: stretch;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 20px;
+}
+.app-aimp__warn > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent-text);
+}
 .app-aimp__error {
   margin: 0 0 var(--space-3);
   padding: var(--space-2) var(--space-3);
@@ -171,6 +200,23 @@ body {
   grid-template-columns: 1fr 1fr;
   gap: var(--space-3);
   align-items: start;
+  max-width: 560px;
+}
+/* the review: one column of fields, or two side by side on a wide card (tempo, bar 1, sensitivity | drums, count, notes) */
+.app-aimp__col {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+@container (min-width: 680px) {
+  .app-aimp__review {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--space-6);
+  }
+  .app-aimp__col + .app-aimp__col {
+    padding-left: var(--space-6);
+    border-left: 1px solid var(--line);
+  }
 }
 .app-aimp__field {
   display: grid;

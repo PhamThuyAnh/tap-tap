@@ -73,32 +73,35 @@ interface RowProps {
   hasContext: boolean;
   act: MutableRefObject<Act>;
 }
-/* One lane of pads. Memoised: a sheet of 16 bars has over 3000 pads, and while it plays the playhead moves up to 16
-   times a second — only the rows whose props changed are drawn again (the playhead reaches a row only through the
-   in-range `playhead` prop, the handlers through the `act` ref). */
-const PadRow = memo(function PadRow(p: RowProps): ReactNode {
-  const { ln, r, s0, s1, perBar, spb, beats, bars } = p;
-  const cells: ReactNode[] = [
-    <span key="lbl" className="tt-grid__lane">
-      <span className={'tt-grid__swatch tt-tone--' + ln.tone} aria-hidden />
-      {ln.label}
-      {ln.key && p.showKeys ? (
-        <span className="tt-grid__keys" aria-hidden>
-          <kbd className="tt-grid__key">{ln.key}</kbd>
-          {ln.key2 ? (
-            <kbd className="tt-grid__key" title={p.openLabel || 'Open hi-hat'}>
-              {ln.key2}
-            </kbd>
-          ) : null}
-        </span>
-      ) : null}
-    </span>,
-  ];
+interface BarProps {
+  ln: DrumLane;
+  r: number;
+  /** first and last step of the bar */
+  s0: number;
+  s1: number;
+  perBar: number;
+  spb: number;
+  beats: number;
+  bars: number;
+  first: number;
+  on: readonly number[];
+  marks: DrumMarks;
+  rep: boolean;
+  playhead: number | null;
+  cursor: number | null;
+  hasContext: boolean;
+  act: MutableRefObject<Act>;
+}
+/* One bar of one lane. Memoised: while a sheet plays the playhead moves up to 16 times a second, and with all three
+   sections shown a row holds every bar of the sheet (a 64-bar song: over 10,000 pads in all) — only the bar the
+   playhead is on, and the one it left, are drawn again (`playhead` and `cursor` reach a bar only when inside it, the
+   handlers through the `act` ref). */
+const PadBar = memo(function PadBar(p: BarProps): ReactNode {
+  const { ln, r, s0, s1, perBar, spb, beats, bars, rep } = p;
+  const cells: ReactNode[] = [];
   for (let c = s0; c < s1; c++) {
-    if (c > s0 && c % perBar === 0) cells.push(<span key={'gap' + c} className="tt-grid__gap" aria-hidden />);
     const on = p.on.includes(c);
     const mk = p.marks[ln.id + ':' + c];
-    const rep = p.repeats.includes(Math.floor(c / perBar));
     const sib2 = c % spb;
     const bn2 = (Math.floor(c / spb) % beats) + 1;
     const laneId = ln.id;
@@ -165,11 +168,96 @@ const PadRow = memo(function PadRow(p: RowProps): ReactNode {
       </button>,
     );
   }
+  return cells;
+});
+
+/** The value when it falls inside [s0, s1), else null: a memoised bar changes only when the playhead or cursor is in it. */
+function within(v: number | null | undefined, s0: number, s1: number): number | null {
+  return v != null && v >= s0 && v < s1 ? v : null;
+}
+
+/* One lane of pads: its label, then a memoised block of pads per bar. */
+const PadRow = memo(function PadRow(p: RowProps): ReactNode {
+  const { ln, s0, s1, perBar } = p;
+  const cells: ReactNode[] = [
+    <span key="lbl" className="tt-grid__lane">
+      <span className={'tt-grid__swatch tt-tone--' + ln.tone} aria-hidden />
+      {ln.label}
+      {ln.key && p.showKeys ? (
+        <span className="tt-grid__keys" aria-hidden>
+          <kbd className="tt-grid__key">{ln.key}</kbd>
+          {ln.key2 ? (
+            <kbd className="tt-grid__key" title={p.openLabel || 'Open hi-hat'}>
+              {ln.key2}
+            </kbd>
+          ) : null}
+        </span>
+      ) : null}
+    </span>,
+  ];
+  for (let b0 = s0; b0 < s1; b0 += perBar) {
+    if (b0 > s0) cells.push(<span key={'gap' + b0} className="tt-grid__gap" aria-hidden />);
+    const b1 = Math.min(s1, b0 + perBar);
+    cells.push(
+      <PadBar
+        key={b0}
+        ln={ln}
+        r={p.r}
+        s0={b0}
+        s1={b1}
+        perBar={perBar}
+        spb={p.spb}
+        beats={p.beats}
+        bars={p.bars}
+        first={p.first}
+        on={p.on}
+        marks={p.marks}
+        rep={p.repeats.includes(Math.floor(b0 / perBar))}
+        playhead={within(p.playhead, b0, b1)}
+        cursor={within(p.cursor, b0, b1)}
+        hasContext={p.hasContext}
+        act={p.act}
+      />,
+    );
+  }
   return (
     <div className="tt-grid__row" role="row">
       {cells}
     </div>
   );
+});
+
+interface HeadBarProps {
+  s0: number;
+  s1: number;
+  spb: number;
+  beats: number;
+  /** the bar is a repeat of the one before: its first count shows "%" */
+  rep: boolean;
+  playhead: number | null;
+  cursor: number | null;
+}
+/* The count labels over one bar, memoised like the pads under them. */
+const HeadBar = memo(function HeadBar(p: HeadBarProps): ReactNode {
+  const out: ReactNode[] = [];
+  for (let i = p.s0; i < p.s1; i++) {
+    const sib = i % p.spb;
+    const bn = (Math.floor(i / p.spb) % p.beats) + 1;
+    out.push(
+      <span
+        key={i}
+        className={cx(
+          'tt-grid__count',
+          sib === 0 && 'is-beat',
+          i === p.playhead && 'is-now',
+          i === p.cursor && 'is-cursor',
+        )}
+      >
+        {p.rep && i === p.s0 ? '%' : countLabel(sib, p.spb, bn)}
+      </span>,
+    );
+  }
+  return out;
 });
 
 /** Every step of every drum as a pad. fromBar/barCount show a page; barsPerLine wraps it into stacked blocks. */
@@ -260,23 +348,20 @@ export function DrumPadGrid(props: DrumPadGridProps) {
         ) : null}
       </span>,
     ];
-    for (let i = s0; i < s1; i++) {
-      const sib = i % spb;
-      const bn = (Math.floor(i / spb) % beats) + 1;
-      if (i > s0 && i % perBar === 0) head.push(<span key={'gap' + i} className="tt-grid__gap" />);
-      const repHead = repeats.includes(Math.floor(i / perBar)) && i % perBar === 0;
+    for (let b = s0; b < s1; b += perBar) {
+      if (b > s0) head.push(<span key={'gap' + b} className="tt-grid__gap" />);
+      const b1 = Math.min(s1, b + perBar);
       head.push(
-        <span
-          key={i}
-          className={cx(
-            'tt-grid__count',
-            sib === 0 && 'is-beat',
-            i === props.playhead && 'is-now',
-            i === props.cursor && 'is-cursor',
-          )}
-        >
-          {repHead ? '%' : countLabel(sib, spb, bn)}
-        </span>,
+        <HeadBar
+          key={b}
+          s0={b}
+          s1={b1}
+          spb={spb}
+          beats={beats}
+          rep={repeats.includes(Math.floor(b / perBar))}
+          playhead={within(props.playhead, b, b1)}
+          cursor={within(props.cursor, b, b1)}
+        />,
       );
     }
     const rows = lanes.map((ln, r) => (
