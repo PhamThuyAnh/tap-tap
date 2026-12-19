@@ -184,6 +184,27 @@ editor writes one sheet 600 ms after the last edit.
   compressor cut about 9 dB even far below its threshold. The sheet editor's click is unchanged, to keep its balance
   against the drums.
 
+- **Open hi-hat a little quieter** (owner, 19 Dec 2026): `SAMPLE_MIX.hihatOpen` 0.28 → 0.23 (about −1.7 dB); the
+  synthesised fallback voice is scaled the same (peak 2.2 → 1.8, noise 0.2 → 0.16).
+- **The kit balanced by loudness, and about 2 dB louder** (owner, 19 Dec 2026: first "everything one step louder
+  except crash 1", then "balance it so that no sound drowns another"). Measured offline — each recorded sample
+  alone at normal velocity, and the loudest chords, through a copy of the drum bus (`e2e/.screenshots/voices.mjs`,
+  `chord2.mjs`, git-ignored): simply raising every `SAMPLE_MIX` level ×1.25 changed nothing audible, the bus
+  compressor (−14 dB, 4:1) gave it all back (+0.3 dB), and the loudest chords (accented kick and snare with a
+  cymbal) already sat at −0.3 dBFS, so there was no headroom to turn up. Before, over the first 300 ms, tom 2 and
+  the floor tom were 3–3.5 dB louder than the snare, the crash 1.3 dB louder than the snare and, ringing 2.6 s,
+  3.5 dB louder over a second; the ride was 10 dB under the snare, its bell only 2.4 dB under. Now: kick 1 dB over
+  the snare; tom 1, tom 2 and the floor tom about 1 dB under it; the crashes 2.3 dB under it at the hit and level
+  with it over a second; the ride 8 dB under, its bell 4.5 dB over the ride; closed hi-hat 10 dB under the snare,
+  open 1 dB over closed (the owner had asked for a little less open hi-hat), pedal 10.5 dB under; cross stick 6 dB
+  under. A limiter (−2 dB, 20:1, 1 ms attack) follows the bus gain (now 1.0): the kit plays about 2.3 dB louder
+  than before and the loudest chords peak at −0.1 to −0.4 dBFS instead of clipping (at −1 dB they clipped). The
+  metronome's own click is a separate path and unchanged; the editor's click is now 2 dB under the drums where it
+  was level.
+- **Crash 1 quieter** (owner, 19 Dec 2026): `SAMPLE_MIX.crash` 0.33 → 0.25 (−2.4 dB). Measured through the bus
+  (`voices.mjs`): peak −6.7 → −9.0 dBFS; over the first 300 ms 4.7 dB under the snare (was 2.3), over a second
+  2.6 dB under it (was level). Crash 2 was not asked about and stays at 0.38 (2 dB under the snare at the hit).
+
 ## Import audio (Dec 2026)
 
 **Signal processing, not a model.** The owner asked for a feature that is pure code logic: no AI per session, no
