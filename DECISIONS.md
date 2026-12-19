@@ -429,6 +429,13 @@ audio button left the Sheets header.
   as in the metronome card). From / To stay a 560 px pair so they do not stretch across the wide card. Measured in
   the browser with a 117 s recording (git-ignored `e2e/.screenshots/aimp-fit.mjs`): no overflow at any step at
   1490×824, 1280×720, 1920×1080, 1024×768 (two columns) and 820×1180 (one column).
+- **A warning before the file is chosen** (owner, 19 Dec 2026): a callout (`.app-aimp__warn`, the `alert` icon on the
+  accent tone, `role="note"`) on the first step says to use audio where the drums are loud and clear (a drum cover,
+  a practice recording, a drums-only track), and that the sheet is a reference, never an exact transcription of the
+  song, to be listened back and fixed in the editor. The intro used to say the first half in passing ("it works
+  best when the drums are loud and clear; in a busy mix expect more to fix"); the owner found the two texts
+  repeating each other, so the intro is now the one sentence on what the page does and the callout carries the
+  advice. The page still fits the window at 1490×824; on a phone the callout wraps to seven lines.
 
 ## Playback keeps up on long sheets; the tempo's octave; what two hands can play (19 Dec 2026)
 

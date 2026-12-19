@@ -8,6 +8,7 @@ import { canTranscribe, decodeFile, loadModel, MAX_SECTION, transcribe, type Job
 import { DRUM_CLASSES, MIN_STRENGTH, type DrumClass } from '@/transcribe/detect';
 import { defaultReview, IMPORT_METERS, toSheet, type ReviewOptions } from '@/transcribe/quantize';
 import { Button } from '../Button/Button';
+import { Icon } from '../Icon/Icon';
 import { PageHeader } from '../PageHeader/PageHeader';
 import { IconButton } from '../IconButton/IconButton';
 import { SegmentedControl } from '../SegmentedControl/SegmentedControl';
@@ -183,6 +184,10 @@ export function AudioImport({ lang = 'en', onSave, className }: AudioImportProps
   else if (step === 'pick' || step === 'reading')
     body = (
       <div className="app-aimp__pick">
+        <p className="app-aimp__warn" role="note" data-testid="audio-warn">
+          <Icon name="alert" size={18} />
+          <span>{c.warn}</span>
+        </p>
         <p className="app-aimp__note">{c.privacy}</p>
         <Button
           variant="secondary"

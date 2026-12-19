@@ -287,9 +287,9 @@ export const en = {
   },
   audio: {
     title: 'Import audio',
-    intro:
-      'tap&tap listens for the beat and the drums and writes them as a draft sheet you can edit. It works best when the drums are loud and clear; in a busy mix expect more to fix.',
+    intro: 'tap&tap listens for the beat and the drums and writes them as a draft sheet you can edit.',
     privacy: 'The audio stays on this device: nothing is uploaded and the sound is not kept, only the sheet.',
+    warn: 'For the best result, use audio where the drums are loud and clear: a drum cover, a practice recording or a drums-only track. The sheet is a reference, never an exact transcription of the song: listen back and fix it in the editor.',
     pick: 'Choose an audio file',
     types: 'MP3, WAV, OGG, M4A or FLAC',
     reading: 'Reading the file…',

@@ -275,9 +275,9 @@ export const vi: Strings = {
   },
   audio: {
     title: 'Nhập audio',
-    intro:
-      'tap&tap nghe nhịp và tiếng trống rồi viết thành một sheet nháp để bạn sửa tiếp. Kết quả tốt nhất khi tiếng trống to và rõ; với bản phối dày, bạn sẽ phải sửa nhiều hơn.',
+    intro: 'tap&tap nghe nhịp và tiếng trống rồi viết thành một sheet nháp để bạn sửa tiếp.',
     privacy: 'Audio chỉ ở trên máy này: không tải lên đâu cả và âm thanh không được lưu lại, chỉ lưu sheet.',
+    warn: 'Nên nhập audio có tiếng trống to và rõ (bản cover trống, bản thu lúc tập, track chỉ có trống) để tăng độ chính xác. Sheet thu được chỉ mang tính tham khảo, không thể dựng lại bản nhạc chính xác hoàn toàn: hãy nghe lại và sửa trong editor.',
     pick: 'Chọn file audio',
     types: 'MP3, WAV, OGG, M4A hoặc FLAC',
     reading: 'Đang đọc file…',

@@ -163,6 +163,25 @@ body {
   line-height: 18px;
   color: var(--ink-muted);
 }
+/* the warning before choosing a file: clear drums give a better sheet, and the sheet is a reference, not the song */
+.app-aimp__warn {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  justify-self: stretch;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 20px;
+}
+.app-aimp__warn > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent-text);
+}
 .app-aimp__error {
   margin: 0 0 var(--space-3);
   padding: var(--space-2) var(--space-3);
