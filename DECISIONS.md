@@ -564,6 +564,18 @@ commit per deploy); git tags per release (a manual step again).
   recording becomes a draft sheet to edit; playhead and drum kit keep up with the sound on long sheets; metronome:
   common tempos at one tap, louder clicks and count. Five lines where the commits were thirty.
 
+## A page's description: one sentence per line (20 Dec 2026)
+
+The line or two under a page's title ("Pick a tempo and time signature, then press Play (or Space). Changes while
+playing start on the next bar.") wrapped as a paragraph, with `text-wrap: balance` making the two lines the same
+length: a break fell in the middle of a sentence ("...listens for the beat and the drums / and writes them as a
+draft sheet you can edit."). The owner: "don't break lines like that; one sentence, one line". `PageHeader` now
+splits a string description into sentences (at `.`, `!` or `?` followed by a space and a capital, so "v1.2" or
+"e.g. x" inside a sentence does not split) and puts each in a block of its own; the description's width went from
+62ch to 80ch so the longest sentence (the Import audio intro, 88 characters) fits on one line at any desktop or
+tablet width. On a phone a long sentence still wraps on its own, which is the only place it can. The balance rule
+stays for the empty-library text, which is a paragraph.
+
 ## Code structure
 
 - `src/audio/` splits the bundle's audio into context + warm-up, clock, click sets, voice counts (URL-loaded with

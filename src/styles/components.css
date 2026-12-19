@@ -390,7 +390,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f
 .tt-phead { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-5); }
 .tt-phead__text { display: grid; gap: var(--space-1); min-width: 0; }
 .tt-phead__title { margin: 0; font-family: var(--font-display); font-size: 36px; line-height: 40px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); }
-.tt-phead__desc { margin: 0; max-width: 62ch; color: var(--ink-muted); font-size: 15px; line-height: 22px; }
+.tt-phead__desc { margin: 0; max-width: 80ch; color: var(--ink-muted); font-size: 15px; line-height: 22px; }
 .tt-phead__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .tt-lib .tt-phead { margin-bottom: 0; }
 
@@ -883,7 +883,9 @@ html.tt-dragging, html.tt-dragging * { cursor: none !important; -webkit-user-sel
 /* page headers look the same on every page (fluid title and lead, not scaled with the UI), actions sit on the right even when they wrap below the text */
 .tt-phead__actions { margin-left: auto; justify-content: flex-end; align-items: center; }
 /* no lone word on the last line: short leads are balanced, longer text avoids orphans */
-.tt-phead__desc, .tt-lib__empty p { text-wrap: balance; }
+.tt-lib__empty p { text-wrap: balance; }
+/* the description: one sentence per line (PageHeader splits it); a sentence too long for the room wraps on its own */
+.tt-phead__line { display: block; }
 p, li, .tt-dialog__body, .tt-tour__text, .tt-panelhead__hint, .tt-metro__note, .tt-toast__msg, .tt-scard__time { text-wrap: pretty; }
 /* marks inside pads (>, G, F, OH) scale with the pad and stay readable: ~45% of the pad, 10–16px, heavy */
 .tt-pad, .tt-grid--compact .tt-pad, .tt-editor .tt-grid--compact .tt-pad { font-size: clamp(8px, min(calc(var(--cell, 28px) * .62), max(11px, calc(var(--cell, 28px) * .5))), 17px); font-weight: 800; line-height: 1; letter-spacing: -0.02em; }

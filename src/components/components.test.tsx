@@ -8,6 +8,7 @@ import { DrumPadGrid } from './DrumPadGrid/DrumPadGrid';
 import { Metronome } from './Metronome/Metronome';
 import { SegmentedControl } from './SegmentedControl/SegmentedControl';
 import { AppFooter } from './AppFooter/AppFooter';
+import { PageHeader, sentences } from './PageHeader/PageHeader';
 import { type DrumMarks, type DrumPattern } from '@/data/types';
 
 describe('Button', () => {
@@ -314,5 +315,21 @@ describe('Dialog: Enter', () => {
     render(<Rename onConfirm={onConfirm} onCancel={onCancel} />);
     fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), { key: 'Enter' });
     expect(onConfirm).not.toHaveBeenCalled();
+  });
+});
+
+describe('PageHeader', () => {
+  it('puts each sentence of the description on its own line', () => {
+    expect(sentences('Pick a tempo. Changes while playing start on the next bar.')).toEqual([
+      'Pick a tempo.',
+      'Changes while playing start on the next bar.',
+    ]);
+    expect(
+      sentences('Chọn tempo và nhịp, rồi bấm Bắt đầu (hoặc phím Space). Đổi cài đặt khi đang chạy sẽ áp dụng.'),
+    ).toEqual(['Chọn tempo và nhịp, rồi bấm Bắt đầu (hoặc phím Space).', 'Đổi cài đặt khi đang chạy sẽ áp dụng.']);
+    expect(sentences('One sentence, v1.2 inside, no break.')).toEqual(['One sentence, v1.2 inside, no break.']);
+    render(<PageHeader title="Metronome" description="First line. Second line." />);
+    const lines = screen.getByText('First line.').closest('p')!.querySelectorAll('.tt-phead__line');
+    expect([...lines].map((l) => l.textContent)).toEqual(['First line.', 'Second line.']);
   });
 });
