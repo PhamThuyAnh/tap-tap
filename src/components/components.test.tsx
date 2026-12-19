@@ -8,6 +8,7 @@ import { DrumPadGrid } from './DrumPadGrid/DrumPadGrid';
 import { Metronome } from './Metronome/Metronome';
 import { SegmentedControl } from './SegmentedControl/SegmentedControl';
 import { AppFooter } from './AppFooter/AppFooter';
+import { PageHeader, sentences } from './PageHeader/PageHeader';
 import { type DrumMarks, type DrumPattern } from '@/data/types';
 
 describe('Button', () => {
@@ -250,6 +251,35 @@ describe('AppFooter', () => {
     expect(screen.queryByText(/linkedin/i)).toBeNull();
     expect(screen.getByText('Asher Phạm')).toBeInTheDocument();
   });
+
+  it('shows the latest updates on hover and the whole history from the button, briefly', async () => {
+    const user = userEvent.setup();
+    const history = [
+      { id: 'c22', v: 'v0.2.22', date: '2026-12-19', title: 'Louder metronome' },
+      { id: 'c21', v: 'v0.2.21', date: '2026-12-19', title: 'One-tap common tempos under the slider' },
+      { id: 'c14', v: 'v0.1.14', date: '2026-12-01', title: 'Enter confirms a dialog' },
+    ];
+    render(<AppFooter version="v0.1.22" build="abc1234 · 2026-12-19" loadHistory={async () => history} />);
+    await user.hover(screen.getByRole('button', { name: 'Version v0.1.22' }));
+    const card = await screen.findByRole('dialog', { name: 'Updates' });
+    expect(card).toHaveTextContent('abc1234 · 2026-12-19');
+    await within(card).findByText('Louder metronome');
+    /* the card lists the latest day only */
+    expect(within(card).getByText('One-tap common tempos under the slider')).toBeInTheDocument();
+    expect(within(card).queryByText('Enter confirms a dialog')).toBeNull();
+    await user.click(within(card).getByRole('button', { name: 'View full update history' }));
+    const dlg = screen.getByRole('dialog', { name: 'Update history' });
+    expect(within(dlg).getByText('Enter confirms a dialog')).toBeInTheDocument();
+    /* each entry carries the first version that has it */
+    expect(within(dlg).getByText('v0.1.14')).toBeInTheDocument();
+    expect(within(dlg).getAllByRole('heading', { level: 3 })).toHaveLength(2);
+  });
+
+  it('keeps a plain version label without a history', () => {
+    render(<AppFooter version="v0.1.22" />);
+    expect(screen.queryByRole('button', { name: /Version/ })).toBeNull();
+    expect(screen.getByText('v0.1.22')).toBeInTheDocument();
+  });
 });
 
 describe('Dialog: Enter', () => {
@@ -285,5 +315,21 @@ describe('Dialog: Enter', () => {
     render(<Rename onConfirm={onConfirm} onCancel={onCancel} />);
     fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), { key: 'Enter' });
     expect(onConfirm).not.toHaveBeenCalled();
+  });
+});
+
+describe('PageHeader', () => {
+  it('puts each sentence of the description on its own line', () => {
+    expect(sentences('Pick a tempo. Changes while playing start on the next bar.')).toEqual([
+      'Pick a tempo.',
+      'Changes while playing start on the next bar.',
+    ]);
+    expect(
+      sentences('Chọn tempo và nhịp, rồi bấm Bắt đầu (hoặc phím Space). Đổi cài đặt khi đang chạy sẽ áp dụng.'),
+    ).toEqual(['Chọn tempo và nhịp, rồi bấm Bắt đầu (hoặc phím Space).', 'Đổi cài đặt khi đang chạy sẽ áp dụng.']);
+    expect(sentences('One sentence, v1.2 inside, no break.')).toEqual(['One sentence, v1.2 inside, no break.']);
+    render(<PageHeader title="Metronome" description="First line. Second line." />);
+    const lines = screen.getByText('First line.').closest('p')!.querySelectorAll('.tt-phead__line');
+    expect([...lines].map((l) => l.textContent)).toEqual(['First line.', 'Second line.']);
   });
 });

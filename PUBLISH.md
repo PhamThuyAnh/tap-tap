@@ -65,6 +65,14 @@ Commit and push; from then on every push to `main` deploys.
 
 ## Notes
 
+- **Version and update history are automatic.** The footer shows `v<major>.<minor>.<commits>`: `package.json` keeps
+  major.minor, the patch number is the number of commits on the built `HEAD` (`src/lib/appVersion.ts`). Hovering it
+  shows the latest updates; "View full update history" lists them all. Both come from `git log` at build time: the
+  subjects of the commits people would notice, shortened to one line (`src/lib/changelog.ts`; `docs`, `chore`,
+  `test`, `ci`, `build`, `refactor` and `style` commits are left out). So write commit subjects for people, and the
+  workflow checks out the whole history (`fetch-depth: 0`); a shallow clone falls back to `package.json`'s version
+  and an empty history. The dev server adds `-dev` to the number.
+
 - `vite.config.ts` sets `base: '/tap-tap/'`; the Pages site is served from that path. If the repository is ever
   renamed, change `base` and the URLs in `package.json`, `README.md` and `src/app/App.tsx` (`GITHUB_REPO`).
 - The e2e suite (`npm run e2e`) is not part of the Pages workflow (it needs a browser download); run it locally

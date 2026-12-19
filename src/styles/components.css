@@ -390,7 +390,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f
 .tt-phead { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-5); }
 .tt-phead__text { display: grid; gap: var(--space-1); min-width: 0; }
 .tt-phead__title { margin: 0; font-family: var(--font-display); font-size: 36px; line-height: 40px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); }
-.tt-phead__desc { margin: 0; max-width: 62ch; color: var(--ink-muted); font-size: 15px; line-height: 22px; }
+.tt-phead__desc { margin: 0; max-width: 80ch; color: var(--ink-muted); font-size: 15px; line-height: 22px; }
 .tt-phead__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .tt-lib .tt-phead { margin-bottom: 0; }
 
@@ -545,6 +545,39 @@ input, textarea { caret-color: var(--primary-text); }
 .tt-foot__note { display: inline-flex; align-items: center; gap: 6px; flex: 1; min-width: 0; justify-content: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tt-foot__end { display: flex; align-items: center; gap: var(--space-3); }
 .tt-foot__ver { font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: var(--radius-xs); border: 1px solid var(--line); color: var(--ink-muted); }
+/* the version opens its updates on hover / focus / tap: a card above it, and a dialog with the whole history */
+button.tt-foot__ver { font: inherit; font-family: var(--font-mono); font-size: 11px; font-weight: 600; line-height: 16px; background: transparent; cursor: pointer; transition: color 150ms ease, border-color 150ms ease; }
+button.tt-foot__ver:hover, button.tt-foot__ver[aria-expanded="true"] { color: var(--ink); border-color: var(--line-strong); }
+button.tt-foot__ver:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.tt-foot__verwrap { position: relative; display: inline-flex; }
+/* inside the footer a backdrop blur has nothing to blur (the footer blurs already), so the card is solid */
+.tt-pop.tt-foot__pop { top: auto; bottom: calc(100% + 12px); right: -8px; width: 300px; gap: var(--space-2); transform-origin: bottom right; white-space: normal; text-align: left; background: var(--surface); border-color: var(--line); }
+.tt-pop.tt-foot__pop::before { top: auto; bottom: -6px; right: 20px; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); }
+.tt-foot__pophead { margin: 0; display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.tt-foot__pophead strong { font-family: var(--font-mono); font-size: 13px; color: var(--ink); }
+.tt-foot__pophead span, .tt-foot__muted { font-size: 11px; color: var(--ink-muted); margin: 0; }
+.tt-foot__news { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tt-foot__news li { display: flex; align-items: baseline; gap: var(--space-2); font-size: 13px; line-height: 18px; color: var(--ink); }
+.tt-foot__item { flex: 1; min-width: 0; }
+/* the first version that has the update, at the right of its line */
+.tt-foot__tag { flex: none; font-family: var(--font-mono); font-size: 11px; color: var(--ink-muted); }
+.tt-foot__more { justify-self: start; margin-left: -8px; }
+/* the full history: a section per day with a ruled heading, a dotted line per update */
+.tt-foot__histdlg .tt-dialog__card { width: min(560px, 100%); }
+.tt-foot__hist { max-height: min(64vh, 560px); overflow-y: auto; padding-right: var(--space-2); display: grid; gap: var(--space-5); }
+.tt-foot__hist section { display: grid; gap: var(--space-2); }
+.tt-foot__day { margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 13px; line-height: 18px; font-weight: 700; color: var(--ink); }
+.tt-foot__hist .tt-foot__news { gap: 8px; }
+.tt-foot__hist .tt-foot__news li { position: relative; padding-left: 16px; font-size: 14px; line-height: 20px; }
+.tt-foot__hist .tt-foot__tag { padding: 0 6px; border: 1px solid var(--line); border-radius: var(--radius-xs); line-height: 16px; }
+.tt-foot__hist .tt-foot__news li::before { content: ''; position: absolute; left: 2px; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent-text); }
+.tt-foot__ver { white-space: nowrap; }
+/* narrow screens: the card spans the footer instead of hanging from the version (it would leave the screen) */
+@media (max-width: 640px) {
+  .tt-foot__verwrap { position: static; }
+  .tt-pop.tt-foot__pop { left: var(--space-3); right: var(--space-3); width: auto; bottom: calc(100% + 8px); }
+  .tt-pop.tt-foot__pop::before { display: none; }
+}
 .tt-foot__links { display: flex; align-items: center; gap: var(--space-2); }
 .tt-foot__link { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: var(--radius-xs); color: var(--ink-muted); font-weight: 600; text-decoration: none; transition: color 150ms ease, background 150ms ease; }
 .tt-foot__link:hover { color: var(--ink); background: var(--glass); }
@@ -850,7 +883,9 @@ html.tt-dragging, html.tt-dragging * { cursor: none !important; -webkit-user-sel
 /* page headers look the same on every page (fluid title and lead, not scaled with the UI), actions sit on the right even when they wrap below the text */
 .tt-phead__actions { margin-left: auto; justify-content: flex-end; align-items: center; }
 /* no lone word on the last line: short leads are balanced, longer text avoids orphans */
-.tt-phead__desc, .tt-lib__empty p { text-wrap: balance; }
+.tt-lib__empty p { text-wrap: balance; }
+/* the description: one sentence per line (PageHeader splits it); a sentence too long for the room wraps on its own */
+.tt-phead__line { display: block; }
 p, li, .tt-dialog__body, .tt-tour__text, .tt-panelhead__hint, .tt-metro__note, .tt-toast__msg, .tt-scard__time { text-wrap: pretty; }
 /* marks inside pads (>, G, F, OH) scale with the pad and stay readable: ~45% of the pad, 10–16px, heavy */
 .tt-pad, .tt-grid--compact .tt-pad, .tt-editor .tt-grid--compact .tt-pad { font-size: clamp(8px, min(calc(var(--cell, 28px) * .62), max(11px, calc(var(--cell, 28px) * .5))), 17px); font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
