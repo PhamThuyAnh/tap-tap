@@ -401,6 +401,18 @@ audio button left the Sheets header.
   tools, and `.tt-app` uses `overflow: clip` (a `hidden` box can still be scrolled by focus).
 - Tour: "Two pages" became "Three pages", plus one step on the Import audio page (the file button).
 
+## Playback keeps up on long sheets; the tempo's octave; what two hands can play (19 Dec 2026)
+
+- **Playhead and kit late on an imported draft** (reported: after Save & open, the staff cursor and the drum kit ran
+  behind the sound). Measured with a Playwright probe (the audio time of each step against the audio clock when the
+  DOM changed; `e2e/.screenshots/lag.mjs`, git-ignored): with all three sections shown, every lane of the pads is one
+  row over every bar of the sheet, so each step redrew all ~7,500 pads of a 47-bar draft — 300 ms tasks in the dev
+  build, staff lag median 73 ms (p90 133, max 206) and the sound itself scheduled late (lead down to −8 ms); 34 ms
+  median in the production build. Fix: `PadRow` renders a memoised `PadBar` per bar (and `HeadBar` for the counts),
+  which gets `playhead` / `cursor` only when they fall inside it, so a step redraws two bars per lane. After: dev
+  34 ms median (p90 46, max 65, one long task of 56 ms); production 16 ms median (p90 26, max 35); the 16-bar default
+  sheet in production 15 ms. The ~15 ms left is one React commit and layout per step.
+
 ## Code structure
 
 - `src/audio/` splits the bundle's audio into context + warm-up, clock, click sets, voice counts (URL-loaded with
