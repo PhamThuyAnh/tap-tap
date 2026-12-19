@@ -334,4 +334,24 @@ test.describe('look and language', () => {
       'https://github.com/PhamThuyAnh/tap-tap/issues',
     );
   });
+
+  test('the version comes from git and shows its updates on hover, with the full history a click away', async ({
+    page,
+  }) => {
+    await open(page);
+    const ver = page.locator('.tt-foot__ver');
+    /* the dev server marks its version; the patch number is the commit count */
+    await expect(ver).toHaveText(/^v\d+\.\d+\.\d+-dev$/);
+    await ver.hover();
+    const card = page.getByRole('dialog', { name: 'Updates' });
+    await expect(card).toContainText('Latest updates');
+    await expect(card.locator('.tt-foot__news li').first()).toBeVisible();
+    await card.getByRole('button', { name: 'View full update history' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Update history' });
+    await expect(dlg.locator('.tt-foot__day').first()).toBeVisible();
+    /* brief: one line per update, no "feat:" prefixes */
+    await expect(dlg.locator('li', { hasText: /^(feat|fix)\b/ })).toHaveCount(0);
+    await dlg.getByRole('button', { name: 'Close' }).click();
+    await expect(dlg).toBeHidden();
+  });
 });

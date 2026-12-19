@@ -509,6 +509,61 @@ card's, it stays put while the staff scrolls, clicking it brings the pads back (
 `e2e/.screenshots/railkit.mjs`; it clicks through the DOM, because Playwright's own click scrolls a button near the
 bottom edge into view and drags the page track sideways, which a user's click never does).
 
+## Version and update history from git (19 Dec 2026)
+
+**The footer's version moves by itself** (owner: "auto-update the version"). It is `v<major>.<minor>.<commits on
+HEAD>`, made in `vite.config.ts` (`src/lib/appVersion.ts`); `package.json` only holds major.minor. The tooltip line
+under it carries the build date (it carried the short commit too until the owner asked, 19 Dec 2026, to show the
+date only: the commit looked like something leaking). The date is the build machine's own, not UTC's: a build at
+half past midnight here read "19 Dec" under a history whose newest day was 20 Dec (the days are the commits' own).
+The dev server shows `-dev`. Without git, or in a shallow clone, the number is `package.json`'s own; the Pages
+workflow checks out with `fetch-depth: 0`.
+_Alternatives:_ bumping `package.json` in CI and committing it back (needs write access from the workflow, and a
+commit per deploy); git tags per release (a manual step again).
+
+**Hovering the version shows its updates** (owner), briefly (owner: "keep it short"):
+
+- The history is `virtual:changelog`, generated from `git log` at build time and loaded on the first hover (its own
+  chunk). One entry per commit people would notice: `docs`, `chore`, `test`, `ci`, `build`, `refactor`, `style`
+  commits and merges are left out (they still count for the numbers). Each entry is the commit subject made one line:
+  no `feat(scope):` prefix, no `(…)` asides, nothing after the first `;` (`brief`).
+- The card above the version: the version and its build date, then "Latest updates · ‹day›": the newest day's
+  entries (at most five). Commits are not releases, so the card speaks of the latest updates rather than of "this
+  version". "View full update history" opens a dialog grouped by day. Each entry carries, at the right of its
+  line, the first version that has it: its commit's own number (every commit counted, as the footer counts them)
+  under the major.minor package.json held at that commit. So the footer's version tells which entries a build
+  holds, and it may run ahead of the newest entry by the commits not worth a line. The tags were dropped on
+  19 Dec 2026 when `v0.1.38` stood under a footer reading `v0.2.41` (the 0.2 bump sat among hidden commits after
+  the last entry, so even the major.minor disagreed) and asked back the next day; the bump is now the first
+  commit of the batch it names, so a batch shares its major.minor. Nothing in git marks a deploy, so the tag is
+  not "the deploy that brought it" (tagging each deploy from the Pages workflow would give that; not done, it needs
+  write access for the workflow). The day is the author date, the day the change was made, which a rebase keeps
+  (the committer date moved a whole day's entries to the day the branches were cleaned).
+- Hover or keyboard focus opens it, a tap or click too; it closes on leaving (after 250 ms, so the pointer can reach
+  the button), on Escape or a click elsewhere. On screens up to 640 px the card spans the footer.
+- The entries are in English (they are commit subjects); the labels around them are translated.
+- **Only updates worth a line** (owner, 19 Dec 2026: "crash quieter, small edits, stray commits do not belong in the
+  history; make the full history easier to read"). From now on a commit carries a git trailer when it is not an
+  update: `Changelog: skip` leaves it out of the history (it still counts for the version number), and
+  `Changelog: <text>` makes that text its line instead of the subject (`git log` prints the trailer through
+  `%(trailers:key=Changelog,valueonly)` in `LOG_FORMAT`; git only reads trailers from the message's last paragraph,
+  so the line goes in the same block as `Co-Authored-By`, not in a paragraph of its own). The commits already on
+  GitHub that the owner would not mention are listed by subject in `MINOR` (engineering notes, small tweaks, the
+  steps of Import audio), and the first day's build steps show as one line, "First version: metronome and drum
+  sheets" (`TITLES`); both lists are for those commits only, since their subjects cannot be reworded without a
+  force push. The commits not yet pushed were rewritten with trailers instead (owner, 20 Dec 2026: "clean commits
+  on every branch"): follow-ups squashed into the commit they fix, every commit carrying `Changelog: skip` or its
+  line. The dialog: a section per day with a ruled heading, one dotted line per update at 14 px; 560 px wide.
+- **A feature is one line** (owner, same day: "people meet a new feature finished, they do not know the fixes made
+  while building it; the history sums up what is finished and deployed, not each step"). The history speaks of
+  what the live site gains: a feature built over several commits before it is published has one line, carried by
+  the commit that completed it (`Changelog: <line>`), and its other commits are skipped (`Changelog: skip`, or
+  `MINOR` for those already on GitHub). A change to something people already use gets a line of its own only if
+  they would notice it. So the 19 Dec batch (everything since the 1 Dec publish, deployed together) reads: version
+  and update history in the footer; the drum kit plays recorded samples, balanced by loudness; Import audio: a
+  recording becomes a draft sheet to edit; playhead and drum kit keep up with the sound on long sheets; metronome:
+  common tempos at one tap, louder clicks and count. Five lines where the commits were thirty.
+
 ## Code structure
 
 - `src/audio/` splits the bundle's audio into context + warm-up, clock, click sets, voice counts (URL-loaded with

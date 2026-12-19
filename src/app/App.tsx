@@ -119,6 +119,7 @@ export function App() {
       year={2026}
       version={APP_VERSION}
       build={BUILD_DATE}
+      loadHistory={() => import('virtual:changelog').then((m) => m.default)}
       links={[{ icon: 'branch', label: 'GitHub', href: GITHUB_REPO }]}
       repoUrl={GITHUB_REPO}
     />
