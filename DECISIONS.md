@@ -563,6 +563,14 @@ commit per deploy); git tags per release (a manual step again).
   and update history in the footer; the drum kit plays recorded samples, balanced by loudness; Import audio: a
   recording becomes a draft sheet to edit; playhead and drum kit keep up with the sound on long sheets; metronome:
   common tempos at one tap, louder clicks and count. Five lines where the commits were thirty.
+- **Which number moves** (owner, 20 Dec 2026: "what counts as 0.2, 0.3? when is it 1.0?"). The third number is the
+  commit count and moves by itself. major.minor is a `chore: version X.Y` commit at the start of the batch it
+  names: a minor for a batch of features people see deployed together (0.1 the first publish, 0.2 the 19 Dec
+  batch); fixes and tuning move only the count. 1.0 waits until the app keeps its promise without a warning:
+  Import audio proven on the owner's own recordings without big changes, no known large bug, the saved sheets and
+  the JSON export no longer changing shape. Asked whether Import audio, a new feature, should not make 1.0 at once,
+  the owner kept 0.2: it still calls itself a draft. After 1.0: features 1.1, 1.2; fixes the count; a change that
+  breaks saved data or the export, 2.0 with a migration.
 
 ## A page's description: one sentence per line (20 Dec 2026)
 
