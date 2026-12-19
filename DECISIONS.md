@@ -413,6 +413,18 @@ audio button left the Sheets header.
   34 ms median (p90 46, max 65, one long task of 56 ms); production 16 ms median (p90 26, max 35); the 16-bar default
   sheet in production 15 ms. The ~15 ms left is one React commit and layout per step.
 
+- **Fast songs read at half their tempo** (reported: at 166 BPM, double kicks and double snares came out spread apart
+  and short of notes). Autocorrelation scored 83 BPM over 166 (a groove repeats every beat and every two beats alike,
+  and the prior around 120 BPM sits between them), so the 1/16 grid was really a 1/8 grid: 16th-note doubles were
+  written an 8th apart, or merged onto one step. `resolveOctave` (analyzeModel.ts): when the double of the chosen
+  tempo is among the candidates and, at that double, most snare onsets (ADTOF-level, weighted) have another two
+  beats later and next to none one beat later — a backbeat — the double is taken. Only the double, never the half: a
+  half-time groove (snare on 3) read at half tempo would look like a backbeat and must stay. A slow song whose snare
+  really plays every beat is now written at the double with a backbeat: the same music, the usual notation.
+  Synthetic check (166 BPM, 8 bars, double kicks on 1 and 3, double snares on 4, over a band): 83 → 166 BPM, kick
+  40/40 and snare 32/32 on their steps. MDB pop / rock, full mix: tempo right 87 % → 93 %, beat F 0.95 → 0.97,
+  downbeat F 0.84 → 0.86, onset F unchanged (0.93).
+
 ## Code structure
 
 - `src/audio/` splits the bundle's audio into context + warm-up, clock, click sets, voice counts (URL-loaded with

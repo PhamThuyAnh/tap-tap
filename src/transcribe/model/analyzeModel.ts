@@ -35,6 +35,43 @@ export function analyzeModel(
   );
 }
 
+/* Half or double? Autocorrelation cannot tell 83 from 166 BPM: a groove repeats every beat and every two beats alike,
+   and the prior around 120 BPM sits between them. The snare can: in nearly every groove it plays the backbeat, two
+   beats apart (2 and 4), and (almost) never on every beat. So when, at the double of the chosen tempo, most snares
+   have another two beats later and next to none one beat later, the double is the tempo. Only the double is ever
+   taken: at half the tempo a half-time groove (snare on 3) would look like a backbeat, and it must stay as it is. */
+const OCTAVE_TOL = 0.04;
+/** The tempo, or its double among the candidates when the snare's backbeat says so. */
+export function resolveOctave(
+  tempo: ReturnType<typeof estimateTempo>,
+  peaks: Peak[],
+  fps = MODEL_FPS,
+): ReturnType<typeof estimateTempo> {
+  const snare = peaks.filter((p) => p.cls === 'snare' && p.rel >= 1);
+  if (snare.length < 4) return tempo;
+  const double = tempo.candidates.find((c) => Math.abs(c / tempo.bpm - 2) < 2 * OCTAVE_TOL);
+  if (double == null) return tempo;
+  const beat = (60 * fps) / double;
+  const tol = Math.max(3, beat / 8);
+  /* how much snare (pairs of onsets, weighted) sits `lag` frames apart */
+  const pairs = (lag: number): number => {
+    let s = 0;
+    for (let i = 0; i < snare.length; i++)
+      for (let j = i + 1; j < snare.length; j++) {
+        const d = snare[j]!.frame - snare[i]!.frame;
+        if (d > lag + tol) break;
+        if (d >= lag - tol) s += snare[i]!.value * snare[j]!.value;
+      }
+    return s;
+  };
+  let mass = 0;
+  for (const s of snare) mass += s.value * s.value;
+  const one = pairs(beat);
+  const two = pairs(2 * beat);
+  if (two < 0.4 * mass || one > 0.25 * two) return tempo;
+  return { bpm: double, candidates: [double, ...tempo.candidates.filter((c) => c !== double)] };
+}
+
 /**
  * Beats and hits from the linear spectrogram the model read (see linearSpec) and its activations. `percData` (the
  * percussive part of that spectrogram, dsp.ts) may come precomputed from the Workers that ran the model.
@@ -50,12 +87,12 @@ export function fromActivations(
   onProgress?.(0.4);
   /* tempo: the model's onset curve (kick, snare, hi-hat weigh most) is far cleaner than spectral flux on a full mix */
   const nov = onsetCurve(act);
-  const tempo = estimateTempo(nov, MODEL_FPS);
+  const peaks = pickPeaks(act.data, act.frames, MODEL_FLOOR);
+  const tempo = resolveOctave(estimateTempo(nov, MODEL_FPS), peaks);
   onProgress?.(0.5);
   const beats = fitGrid(nov, MODEL_FPS, tempo.bpm).map((f) => f / MODEL_FPS);
   onProgress?.(0.85);
   const harm = harmonicChange(spec, perc);
-  const peaks = pickPeaks(act.data, act.frames, MODEL_FLOOR);
   const hits = toHits(peaks, spec, tempo.bpm);
   onProgress?.(1);
   return { duration, bpm: tempo.bpm, candidates: tempo.candidates, beats, hits, harm, source: 'model' };
