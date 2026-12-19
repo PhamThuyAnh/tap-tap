@@ -1,7 +1,7 @@
 /* English strings. Musical terms (BPM, Time signature, Subdivision, drum names, counts) stay English in every language. */
 
 export interface TourStep {
-  /** 'metronome' | 'sheets' | '*' (every page) */
+  /** 'metronome' | 'sheets' | 'audio' | '*' (every page) */
   page: string;
   /** CSS selector of the control explained; steps whose control is hidden are skipped */
   target: string;
@@ -13,6 +13,7 @@ export const en = {
   nav: {
     metronome: 'METRONOME',
     sheets: 'SHEETS',
+    audio: 'IMPORT AUDIO',
     lang: 'Language',
     shortcuts: 'Keyboard shortcuts',
     main: 'Main',
@@ -35,8 +36,8 @@ export const en = {
     {
       page: 'metronome',
       target: '.tt-nav__links',
-      title: 'Two pages',
-      text: 'Metronome to practise with a click; Sheets to write drum grooves. Your work stays in this browser.',
+      title: 'Three pages',
+      text: 'Metronome to practise with a click; Sheets to write drum grooves; Import audio to turn a recording into a draft sheet. Your work stays in this browser.',
     },
     {
       page: 'metronome',
@@ -176,6 +177,12 @@ export const en = {
       title: 'Look',
       text: 'Colour themes, and whether keyboard shortcuts show on the buttons.',
     },
+    {
+      page: 'audio',
+      target: '#tt-page-audio .app-aimp__file',
+      title: 'Choose a recording',
+      text: 'Pick an MP3, WAV, OGG, M4A or FLAC file, then the part to write down (up to 120 s). The drums are found on this device; only the sheet is saved.',
+    },
     { page: '*', target: '.tt-nav__help', title: 'This tour', text: 'Open it again any time from here.' },
   ] as TourStep[],
   shortcuts: {
@@ -275,6 +282,61 @@ export const en = {
     extM: 'Pick a sheet exported from tap&tap — its name ends in .taptap.json.',
     untitled: 'Untitled sheet',
     close: 'Close',
+  },
+  audio: {
+    title: 'Import audio',
+    intro:
+      'tap&tap listens for the beat and the drums and writes them as a draft sheet you can edit. It works best when the drums are loud and clear; in a busy mix expect more to fix.',
+    privacy: 'The audio stays on this device: nothing is uploaded and the sound is not kept, only the sheet.',
+    pick: 'Choose an audio file',
+    types: 'MP3, WAV, OGG, M4A or FLAC',
+    reading: 'Reading the file…',
+    badFile: 'This file can’t be read as audio. Try an MP3 or WAV.',
+    unsupported: 'This browser can’t analyse audio. Try a current Chrome, Edge, Firefox or Safari.',
+    part: 'Part to transcribe',
+    from: 'From (s)',
+    to: 'To (s)',
+    length: '{n} s of {d} s',
+    tooLong: 'Choose at most {n} seconds.',
+    badRange: '“To” must be after “From”.',
+    meter: 'Time signature',
+    analyse: 'Analyse',
+    analysing: 'Listening…',
+    stage: {
+      download: 'Loading the drum model',
+      listen: 'Listening for each drum',
+      spectrum: 'Reading the sound',
+      separate: 'Separating the drums from the rest',
+      tempo: 'Finding the beat',
+      drums: 'Finding each drum',
+    },
+    failed: 'The analysis didn’t finish. Try a shorter part or another file.',
+    noBeat:
+      'No steady beat or drums were found in this part. Try another part, or a recording where the drums are clearer.',
+    tempo: 'Tempo',
+    double: '×2',
+    half: '÷2',
+    doubleTip: 'Twice as fast',
+    halfTip: 'Half as fast',
+    bar1: 'Bar 1 starts at {t}',
+    earlier: 'One beat earlier',
+    later: 'One beat later',
+    sens: 'Sensitivity',
+    fewer: 'fewer notes',
+    more: 'more notes',
+    lanes: 'Drums to write',
+    summary: '{n} notes in {b} bars',
+    none: 'No notes at this sensitivity — slide it towards “more notes”.',
+    draftNote: 'A draft: listen back and fix it in the editor.',
+    basic:
+      'The drum model couldn’t be loaded (offline?), so the basic detector was used: expect more to fix. Try again when online for a better draft.',
+    draft: '(draft)',
+    save: 'Save to Sheets',
+    saveOpen: 'Save & open',
+    cancel: 'Cancel',
+    back: 'Back',
+    another: 'Choose another file',
+    savedT: 'Saved to Sheets',
   },
   editor: {
     back: 'Sheets',

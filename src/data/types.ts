@@ -1,5 +1,7 @@
 export type Lang = 'en' | 'vi';
-export type Page = 'metronome' | 'sheets';
+export type Page = 'metronome' | 'sheets' | 'audio';
+/** The tabs, in order (NavBar) and the pages on the sliding track (AppShell). */
+export const PAGES: readonly Page[] = ['metronome', 'sheets', 'audio'];
 export type ThemeId = 'light' | 'dark' | 'neon' | 'royal' | 'volt' | 'orchid';
 export type PadTone = 'cymbal' | 'hihat' | 'snare' | 'tom' | 'kick';
 export type Meter = '2/4' | '3/4' | '4/4' | '6/8';

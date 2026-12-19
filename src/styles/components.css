@@ -198,8 +198,8 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f
 /* AppShell — the two pages sit side by side and slide horizontally */
 .tt-app { display: flex; flex-direction: column; min-height: 100%; background: var(--bg); }
 .tt-app__viewport { position: relative; flex: 1; overflow: hidden; }
-.tt-app__track { display: flex; width: 200%; height: 100%; transition: transform 320ms cubic-bezier(.2,.7,.2,1); will-change: transform; }
-.tt-app__page { box-sizing: border-box; width: 50%; height: 100%; overflow: auto; padding: var(--space-4) var(--space-6) var(--space-5); }
+.tt-app__track { display: flex; width: calc(var(--pages, 2) * 100%); height: 100%; transition: transform 320ms cubic-bezier(.2,.7,.2,1); will-change: transform; }
+.tt-app__page { box-sizing: border-box; width: calc(100% / var(--pages, 2)); height: 100%; overflow: auto; padding: var(--space-4) var(--space-6) var(--space-5); }
 
 /* Dialog */
 .tt-dialog { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: var(--space-4); }
@@ -318,7 +318,8 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f
 @media print { .tt-nav, .tt-editor__bar, .tt-editor__tools, .tt-editor__kit, .tt-editor__grid, .tt-shortcuts { display: none !important; } .tt-staff { background: #fff; } body { background: #fff; } }
 
 /* Refinement: glass & quiet — translucent surfaces over flat brand discs, hairline edges, lighter weights */
-.tt-app { position: relative; isolation: isolate; overflow: hidden; }
+/* clip, not hidden: a hidden box can still be scrolled (focusing a tab that is off screen shifted the whole app) */
+.tt-app { position: relative; isolation: isolate; overflow: hidden; overflow: clip; }
 .tt-app > .tt-app__viewport { position: relative; z-index: 1; }
 .tt-app > .tt-nav { position: relative; z-index: 3; }
 .tt-app__decor { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
@@ -934,3 +935,9 @@ p, li, .tt-dialog__body, .tt-tour__text, .tt-panelhead__hint, .tt-metro__note, .
 /* the revealed score is tinted per spot in script; the canvas colour is no longer used */
 /* end refinement */
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0ms !important; transition-delay: 0ms !important; animation-duration: 0ms !important; } .tt-grid, .tt-staff { scroll-behavior: auto; } .tt-art span { animation: none !important; } .tt-beat.is-now, .tt-beats--lg .tt-beat.is-now, .tt-pad:active, .tt-mart__arm, .tt-theme:hover, .tt-btn:hover, .tt-btn:active, .tt-iconbtn:hover, .tt-iconbtn:active, .tt-play:hover, .tt-play:active, .tt-scard:hover { transform: none !important; } }
+/* Narrow screens: the three tabs no longer fit beside the logo and the tools, so they get their own row, shared evenly */
+@media (max-width: 640px) {
+  .tt-nav { flex-wrap: wrap; height: auto; column-gap: var(--space-3); row-gap: var(--space-1); padding: var(--space-2) var(--space-4) var(--space-1); }
+  .tt-nav__links { order: 3; flex: 1 0 100%; }
+  .tt-nav__link { flex: 1; justify-content: center; gap: 6px; padding: 0 var(--space-1); font-size: 12px; letter-spacing: .04em; }
+}

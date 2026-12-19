@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { SAMPLE_SHEETS } from '../src/data/presets';
+import { encodeWav, renderFixture } from '../src/transcribe/fixtures';
 
 /* A fresh browser context per test = a fresh IndexedDB and localStorage: every test starts on first run (samples seeded). */
 async function open(page: Page, prefs?: Record<string, unknown>): Promise<void> {
@@ -159,7 +161,7 @@ test.describe('sheets', () => {
     expect(json.sheet.title).toBe('Funk 16ths');
     expect(json.sheet.id).toBeUndefined();
 
-    await page.locator('input[type=file]').setInputFiles(file);
+    await page.locator('#tt-page-sheets input[type=file]').setInputFiles(file);
     await expect(page.locator('.tt-toast--success')).toContainText('Sheet imported');
     await expect(page.locator('.tt-scard')).toHaveCount(5);
     await expect(page.locator('.tt-scard__link').first()).toHaveText('Funk 16ths (1)');
@@ -168,9 +170,120 @@ test.describe('sheets', () => {
     /* a wrong file type is refused with a message and nothing changes */
     const bad = path.join(dir, 'notes.json');
     fs.writeFileSync(bad, '{}');
-    await page.locator('input[type=file]').setInputFiles(bad);
+    await page.locator('#tt-page-sheets input[type=file]').setInputFiles(bad);
     await expect(page.locator('.tt-toast--danger')).toContainText('Only .taptap.json files');
     await expect(page.locator('.tt-scard')).toHaveCount(5);
+  });
+});
+
+test.describe('import audio', () => {
+  /* 8 bars of "Funk 16ths" (96 BPM) played by the synth kit, a little loose, over bass, pad and noise */
+  function recording(): string {
+    const funk = SAMPLE_SHEETS.find((x) => x.title === 'Funk 16ths')!;
+    const doc = { ...funk, bars: 8, repeats: [1, 2, 3, 4, 5, 6, 7] };
+    const sr = 22050;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'taptap-audio-'));
+    const file = path.join(dir, 'Funk loop.wav');
+    fs.writeFileSync(file, encodeWav(renderFixture(doc, sr, { humanise: true, band: 0.25 }), sr));
+    return file;
+  }
+
+  test('has its own tab: a recording becomes a draft sheet, “Save to Sheets” shows it in Sheets, “Save & open” opens the editor', async ({
+    page,
+  }) => {
+    const file = recording();
+    await open(page);
+    await page.click('[data-page="sheets"]');
+    await expect(page.locator('.tt-scard')).toHaveCount(4);
+    /* the Sheets page no longer has an Import audio button: it is a tab beside Metronome and Sheets */
+    await expect(page.locator('#tt-page-sheets').getByRole('button', { name: 'Import audio' })).toHaveCount(0);
+
+    await page.click('[data-page="audio"]');
+    const card = page.locator('#tt-page-audio').getByRole('region', { name: 'Import audio' });
+    await card.getByTestId('audio-file').setInputFiles(file);
+    await expect(card.getByText('Funk loop')).toBeVisible();
+    await card.getByRole('button', { name: 'Analyse' }).click();
+    const summary = card.getByTestId('audio-summary');
+    await expect(summary).toContainText('96 BPM · 4/4', { timeout: 30_000 });
+    await expect(summary).toContainText('in 8 bars');
+    /* the drum model did it (no "basic detector" note) */
+    await expect(card.getByTestId('audio-basic')).toHaveCount(0);
+    await card.getByRole('button', { name: 'Save to Sheets' }).click();
+    /* to the Sheets tab, with a toast and the draft first */
+    await expect(page.locator('[data-page="sheets"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('.tt-toast--success')).toContainText('Saved to Sheets');
+    await expect(page.locator('.tt-scard')).toHaveCount(5);
+    await expect(page.locator('.tt-scard__link').first()).toHaveText('Funk loop (draft)');
+    await expect(page.locator('.tt-scard').first().locator('.tt-scard__meta')).toHaveText('96 BPM · 4/4 · 8 bars');
+    /* it stays after a reload (IndexedDB; the write is async, so wait for it first) */
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            new Promise<number>((res) => {
+              const r = indexedDB.open('taptap');
+              r.onsuccess = () => {
+                const q = r.result.transaction('sheets').objectStore('sheets').count();
+                q.onsuccess = () => res(q.result);
+              };
+            }),
+        ),
+      )
+      .toBe(5);
+    await page.reload();
+    await page.click('[data-page="sheets"]');
+    await expect(page.locator('.tt-scard__link').first()).toHaveText('Funk loop (draft)');
+
+    /* the Import audio page started over after the save; the same file again, "Save & open": a unique name, straight
+       into the editor with the notes in place */
+    await page.click('[data-page="audio"]');
+    await expect(card.getByRole('button', { name: 'Choose an audio file' })).toBeVisible();
+    await card.getByTestId('audio-file').setInputFiles(file);
+    await card.getByRole('button', { name: 'Analyse' }).click();
+    await expect(card.getByTestId('audio-summary')).toContainText('96 BPM', { timeout: 30_000 });
+    await card.getByRole('button', { name: 'Save & open' }).click();
+    await expect(page.locator('[data-page="sheets"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('.tt-editor')).toBeVisible();
+    await expect(page.locator('.tt-editor__title')).toHaveValue('Funk loop (draft) (1)');
+    await expect(page.locator('.tt-pad.is-on').first()).toBeVisible();
+  });
+
+  test('without the drum model (offline) it falls back to the basic detector and says so', async ({ page }) => {
+    const file = recording();
+    await page.route('**/models/adtof/frame_rnn.bin', (r) => r.fulfill({ status: 404 }));
+    await open(page);
+    await page.click('[data-page="audio"]');
+    const card = page.locator('#tt-page-audio').getByRole('region', { name: 'Import audio' });
+    await card.getByTestId('audio-file').setInputFiles(file);
+    await card.getByRole('button', { name: 'Analyse' }).click();
+    await expect(card.getByTestId('audio-summary')).toContainText('96 BPM · 4/4', { timeout: 30_000 });
+    await expect(card.getByTestId('audio-basic')).toContainText('basic detector');
+  });
+
+  test('Back and “Choose another file” save nothing', async ({ page }) => {
+    const file = recording();
+    await open(page);
+    await page.click('[data-page="audio"]');
+    const card = page.locator('#tt-page-audio').getByRole('region', { name: 'Import audio' });
+    await card.getByTestId('audio-file').setInputFiles(file);
+    await card.getByRole('button', { name: 'Analyse' }).click();
+    await expect(card.getByTestId('audio-summary')).toBeVisible({ timeout: 30_000 });
+    await card.getByRole('button', { name: 'Back' }).click();
+    await card.getByRole('button', { name: 'Choose another file' }).click();
+    await expect(card.getByRole('button', { name: 'Choose an audio file' })).toBeVisible();
+    await page.click('[data-page="sheets"]');
+    await expect(page.locator('.tt-scard')).toHaveCount(4);
+  });
+
+  test('on a phone the three tabs fit on their own row and the page does not shift', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page);
+    await page.click('[data-page="audio"]');
+    await expect(page.locator('#tt-page-audio .tt-phead__title')).toBeInViewport();
+    for (const id of ['metronome', 'sheets', 'audio'])
+      await expect(page.locator(`[data-page="${id}"]`)).toBeInViewport({ ratio: 1 });
+    const left = await page.locator('.tt-nav__logo').evaluate((e) => e.getBoundingClientRect().left);
+    expect(left).toBeGreaterThanOrEqual(0);
   });
 });
 

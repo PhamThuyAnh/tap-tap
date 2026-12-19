@@ -30,7 +30,16 @@ export interface SheetLibraryProps {
   onViewChange?: (v: LibraryView) => void;
   lang?: Lang;
   inlineDialogs?: boolean;
+  /** A message to show as a success toast (e.g. a draft saved from Import audio); a new `key` shows it again. */
+  notice?: { key: number; title: string; message?: string };
   className?: string;
+}
+
+/** A title no sheet in `sheets` has yet: "Groove" → "Groove (1)" → "Groove (2)" … */
+export function uniqueTitle(sheets: readonly Sheet[], title: string): string {
+  const names = new Set(sheets.map((x) => x.title));
+  if (!names.has(title)) return title;
+  for (let k = 1; ; k++) if (!names.has(title + ' (' + k + ')')) return title + ' (' + k + ')';
 }
 
 interface ToastState {
@@ -58,13 +67,11 @@ export function SheetLibrary(props: SheetLibraryProps) {
     toastT.current = setTimeout(() => setToast(null), 4000);
   }
   useEffect(() => () => clearTimeout(toastT.current), []);
+  const notice = props.notice;
+  useEffect(() => {
+    if (notice) say({ tone: 'success', title: notice.title, message: notice.message });
+  }, [notice?.key]);
   const [view, setView] = useControlled<LibraryView>(props.view, props.defaultView || 'grid', props.onViewChange);
-  /* an imported sheet never takes an existing name: "Groove" → "Groove (1)" → "Groove (2)" … */
-  function uniqueTitle(title: string): string {
-    const names = new Set(sheets.map((x) => x.title));
-    if (!names.has(title)) return title;
-    for (let k = 1; ; k++) if (!names.has(title + ' (' + k + ')')) return title + ' (' + k + ')';
-  }
   function onFile(e: ChangeEvent<HTMLInputElement>): void {
     const f = e.target.files && e.target.files[0];
     e.target.value = '';
@@ -80,7 +87,7 @@ export function SheetLibrary(props: SheetLibraryProps) {
         const s: Sheet = {
           ...data,
           id: newId(),
-          title: uniqueTitle(data.title || c.untitled),
+          title: uniqueTitle(sheets, data.title || c.untitled),
           created: data.created || now(),
           updated: now(),
         };

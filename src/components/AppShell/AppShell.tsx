@@ -4,7 +4,7 @@ import { detectLang } from '@/lib/dom';
 import { useControlled } from '@/hooks/useControlled';
 import { claimPlayback } from '@/hooks/usePlaybackClaim';
 import { t, type TourStep } from '@/i18n';
-import { type Lang, type Page, type ThemeId } from '@/data/types';
+import { PAGES, type Lang, type Page, type ThemeId } from '@/data/types';
 import { NavBar } from '../NavBar/NavBar';
 import { Tour } from '../Tour/Tour';
 import { Backdrop } from './Backdrop';
@@ -31,6 +31,8 @@ export interface AppShellProps {
   onShowKeysChange?: (v: boolean) => void;
   metronome: Slot;
   sheets: Slot;
+  /** Import audio: a recording into a draft sheet. */
+  audio: Slot;
   page?: Page;
   defaultPage?: Page;
   onPageChange?: (p: Page) => void;
@@ -42,7 +44,7 @@ export interface AppShellProps {
   className?: string;
 }
 
-/** NavBar + the two pages on a track that slides horizontally, over the backdrop and the cursor light. */
+/** NavBar + the pages (metronome, sheets, import audio) on a track that slides horizontally, over the backdrop and the cursor light. */
 export function AppShell(props: AppShellProps) {
   const [lang, setLang] = useControlled<Lang>(props.lang, props.defaultLang || detectLang(), props.onLangChange);
   const [page, setPage] = useControlled<Page>(props.page, props.defaultPage || 'metronome', props.onPageChange);
@@ -97,7 +99,7 @@ export function AppShell(props: AppShellProps) {
     const id = requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('tt-theme-switching')));
     return () => cancelAnimationFrame(id);
   }, [theme]);
-  const idx = page === 'sheets' ? 1 : 0;
+  const idx = Math.max(0, PAGES.indexOf(page));
   const slot = (id: Page, content: Slot, i: number): ReactNode => {
     const hidden = i !== idx;
     return (
@@ -137,9 +139,18 @@ export function AppShell(props: AppShellProps) {
         onShowKeysChange={setKeys}
       />
       <div className="tt-app__viewport">
-        <div className="tt-app__track" style={{ transform: 'translateX(' + -50 * idx + '%)' }}>
+        <div
+          className="tt-app__track"
+          style={
+            {
+              '--pages': PAGES.length,
+              transform: 'translateX(' + (-100 / PAGES.length) * idx + '%)',
+            } as React.CSSProperties
+          }
+        >
           {slot('metronome', props.metronome, 0)}
           {slot('sheets', props.sheets, 1)}
+          {slot('audio', props.audio, 2)}
         </div>
       </div>
       {props.footer ? (typeof props.footer === 'function' ? props.footer(lang) : props.footer) : null}

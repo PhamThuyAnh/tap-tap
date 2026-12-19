@@ -52,3 +52,47 @@ nothing pushed or deployed (see `PUBLISH.md`).
 
 - [x] `.github/workflows/pages.yml` — install → lint → typecheck → unit tests → build → upload Pages artifact → deploy; `workflow_dispatch` only
 - [x] `PUBLISH.md`, `README.md`, `DECISIONS.md`
+
+## Phase 6 — import audio (Dec 2026)
+
+- [x] `src/transcribe/` — FFT + log-frequency spectrogram, median-filter HPSS, onset curves and peak picking, tempo by
+      autocorrelation with a prior, one-tempo 1/16 grid fit with bounded drift, 2-D template decomposition of each
+      onset (templates rendered from the app's synth voices by `synth.ts`), bleed suppression, open hi-hat check,
+      quantiser to `SheetData` (tempo ×2/÷2/typed, bar-1 shift, sensitivity, lanes, accents/ghosts), band-energy baseline
+- [x] Web Worker + client (decode, cut, down-mix/resample with `OfflineAudioContext`, progress, cancel)
+- [x] `AudioImport` dialog (file → part + time signature → progress → review) with **Save to Sheets** and
+      **Save & open**; `Dialog` gained an optional third action and disabled/hidden confirm; `wave` icon; EN + VI strings
+- [x] Unit tests: DSP and rhythm (FFT, bands, HPSS, click-track tempo, sample tempos), quantiser (14 cases),
+      end-to-end transcription of the four samples clean and over a backing band vs the baseline, determinism,
+      silence; component tests of the dialog and the library; Playwright: import a WAV, save, reload, save & open, cancel
+- [ ] Later: 6/8 and triplet grids, a waveform with draggable part markers, a "low confidence" highlight in the editor
+
+## Phase 7 — measured on real recordings (Dec 2026)
+
+- [x] `scripts/eval/` — WAV reader + resampler for Node, MDB Drums loader, onset scoring (±50 ms per class, ignore
+      list for hi-hat pedal / tambourine), tempo and bar-1 checks, sensitivity sweep, Markdown + JSON report
+      (`npm run eval:transcribe -- --mdb "<path>/MDB Drums" [--set pop] [--mix full_mix|drum_only]`)
+- [x] Detector changes from the measurements (see DECISIONS.md): template variants, "not a drum" templates, bleed
+      rules, second pass with learned templates, default sensitivity 0.2 — full mix pop/rock 0.37 → 0.66, drums only
+      0.49 → 0.82
+- [ ] GMD / E-GMD / ENST-Drums loaders (hosts blocked in the build environment)
+- [ ] A personal test set of chart songs: sheets written by ear in tap&tap + bar-1 time, scored at sheet level
+- [ ] Cymbals and toms on real kits; play the original audio with the sheet for checking by ear
+
+## Phase 8 — second tuning round, pure DSP (Dec 2026)
+
+- [x] Dev / held-out split of the MDB pop/rock tracks; beat F and downbeat F in the report
+- [x] Noise-spread check for snare and hi-hat, repetition prior (kick / snare / hi-hat), harmonic change in the
+      bar-1 guess — full mix 0.66 → 0.67 (snare 0.55 → 0.61, downbeat F 0.56 → 0.63)
+- [x] Decide on a model (drum separation or a transcription model in the browser) — the DSP route is at its ceiling
+      (see Phase 9)
+
+## Phase 9 — drum model in the browser (Dec 2026)
+
+- [x] ADTOF Frame_RNN weights converted from the official checkpoint with numpy only (`scripts/models/adtof_convert.py`)
+- [x] madmom-exact input features, the network in TypeScript (reference) and WebAssembly SIMD (`kernels.c`), the
+      authors' peak picking; output checked against ADTOF's own transcription of a test file
+- [x] Split over up to four Workers with 4 s overlap; DSP detector kept as the offline fallback, with a note
+- [x] MDB pop/rock full mix 0.67 → 0.93, downbeat F 0.63 → 0.86; 120 s in 2.7 s instead of 7.4 s (2 cores)
+- [ ] Play the original audio in sync with the draft (slow down, loop) — later
+- [ ] Optional: tom pitch and crash/ride from the model itself (needs a model with more classes)

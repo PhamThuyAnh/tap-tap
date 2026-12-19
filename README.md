@@ -18,6 +18,14 @@ colour themes, no account.
   ride bell, hi-hat, open hi-hat, pedal, toms, snare, cross stick, floor tom, kick), per-note articulation menu,
   repeat bars, undo / redo, record a take in real time, metronome click while playing, reading mode, print / PDF.
   The three sections can be resized, swapped and folded; the layout adapts to what is shown.
+- **Import audio** (its own tab, beside Metronome and Sheets) — turn a recording (MP3, WAV, OGG, M4A, FLAC) into a
+  draft sheet: pick a part of up to two
+  minutes, tap&tap finds the tempo, the bars and the drums (kick, snare, hi-hat with open/closed, three toms, crash,
+  ride, accents and ghost notes), lets you fix tempo (×2 / ÷2 / typed), bar 1, sensitivity and which drums to write,
+  then **Save to Sheets** or **Save & open** in the editor. A small drum-transcription model (ADTOF, 1.8 MB, fetched
+  once from this site) runs in the browser in Web Workers — no server, no account, no cost per use: the audio never
+  leaves the device and is not kept. About 2–3 s for two minutes of music; see
+  [How audio import works](#how-audio-import-works).
 - **Look** — Practice room, Espresso, Neon, Royal, Volt and Orchid themes; a hidden sheet of music lights up
   under the mouse pointer; keycaps on every control can be switched off.
 - **Guided tour** of each page from the `?` button.
@@ -48,6 +56,54 @@ colour themes, no account.
 Keys are read from `KeyboardEvent.code`, so Vietnamese input methods (Telex, VNI) do not get in the way; shortcuts
 pause while a text field has focus. Tablets get neither shortcuts nor keycaps.
 
+## How audio import works
+
+Everything runs in the browser, in `src/transcribe/` (TypeScript, plus one small WebAssembly file):
+
+1. **Drum hits: the ADTOF model** (`src/transcribe/model/`). The part is resampled to 44.1 kHz; a log-filtered
+   spectrogram is computed exactly as the model was trained on (madmom: 2048-point frames every 10 ms, 84 bands from
+   20 Hz to 20 kHz); the "Frame_RNN" network of Zehren et al. (two convolution blocks, three bidirectional GRU layers,
+   ~450 000 weights) gives every 10 ms the probability of a kick, snare, tom, hi-hat or cymbal onset, and its authors'
+   peak picking turns that into hits. The network runs in WebAssembly SIMD (`kernels.c`; a plain-TypeScript copy is the
+   fallback for old browsers) and is split over up to four Workers, each with 4 s of overlap. Then: toms are split
+   into tom 1 / tom 2 / floor by pitch, cymbals into crash (alone) and ride (in a run), hi-hats that ring on are
+   written open, and the louder and softer hits of a lane become accents and ghost notes.
+2. **Tempo and beat** — the model's onset curve is autocorrelated, each candidate tempo scored on its beat, bar and
+   8th/16th periods under a prior around 120 BPM; then one 1/16 grid is fitted to the onsets as a whole (a sheet has
+   one tempo) and allowed to drift by less than half a 1/16 every eight beats.
+3. **Sheet** — every hit goes to the nearest 1/16 within its beat; a light repetition prior favours kick, snare and
+   hi-hat hits on steps where that drum plays in most bars. Bar 1 is the beat with most kick and crash, least snare,
+   the most harmonic change (chords tend to change on beat 1) and, if the song starts with a clear hit, that hit's
+   beat.
+
+**Without the model** (offline on first use, or the file can't be loaded) the import falls back to the earlier
+plain-DSP detector, and says so: harmonic/percussive separation by median filtering, then each onset split into
+templates of the app's own drum voices (non-negative least squares). It is slower and much less accurate (below).
+
+### How well it works
+
+Measured on **MDB Drums** (23 real recordings from MedleyDB with annotated drum onsets, beats and downbeats;
+CC BY-NC-SA 4.0, not included — clone https://github.com/CarlSouthall/MDBDrums and run
+`npm run eval:transcribe -- --mdb "<path>/MDB Drums"`). F-measure of the hits (±50 ms) at the default sensitivity:
+
+| MDB Drums, 15 pop / rock tracks | All hits | Kick | Snare | Hi-hat | Toms | Cymbals | Tempo right (×2/÷2 allowed) | Bar starts right (F) |
+| ------------------------------- | -------- | ---- | ----- | ------ | ---- | ------- | --------------------------- | -------------------- |
+| full mix (band + vocals)        | 0.93     | 0.98 | 0.92  | 0.93   | 0.49 | 0.86    | 93 % (100 %)                | 0.86                 |
+| drums only                      | 0.95     | 0.98 | 0.96  | 0.96   | 0.54 | 0.84    | 93 % (100 %)                | 0.86                 |
+| full mix, DSP fallback          | 0.67     | 0.84 | 0.61  | 0.66   | 0.02 | 0.07    | 80 % (93 %)                 | 0.69                 |
+
+Jazz (swing, brushes) is lower: 0.69 full mix (0.80 drums only) — a straight 1/16 grid does not fit it. The model was
+trained on other data (the ADTOF datasets), so MDB Drums is a fair test of it; the few post-processing choices (a
+stricter threshold for toms) were made on half of the tracks and checked on the other half. Toms remain the weakest
+lane. Speed for 120 s of music in Chromium on a 2-core machine: 2.7 s (DSP fallback: 7.4 s); more cores, faster.
+Not supported yet: 6/8, swing and triplets (the grid is straight 1/16), tempo changes, hi-hat pedal, cross stick,
+crash 2 and ride bell (folded into snare, crash, ride).
+
+The lanes the model does not name are decided by rules measured the same way (matched onsets, pop / rock full
+mixes): open hi-hat 96 %, crash vs ride 97 %, which tom 100 % right. Speed, 120 s of music in Chromium: about 1 s
+on 8 cores, 1.2 s on 4, 1.9 s on 2 (the convolutions run exactly per Worker slice; only the recurrent layers warm
+up on the neighbours' rows).
+
 ## Your data stays in the browser
 
 Sheets are saved automatically to IndexedDB (via Dexie) in this browser; theme, language, keycap and list/grid settings in
@@ -75,6 +131,7 @@ Project layout:
 
 ```
 src/audio/       audio clock, click sets, spoken counts, drum voices and samples
+src/transcribe/  audio import: drum model (model/), tempo and beat grid, DSP fallback, sheet writer, Workers
 src/data/        types, lanes, sheet file format, sample sheets, IndexedDB + migration
 src/i18n/        English and Vietnamese strings
 src/components/  one folder per component (class names and CSS from the design system)
@@ -99,6 +156,10 @@ Decisions taken while porting are in [DECISIONS.md](DECISIONS.md); the build pla
   licence, which allows use inside an app but not redistribution as downloadable files. They are therefore **not in
   this repository** and not in the public build (the kit falls back to its synthesised voices). Locally,
   `npm run sounds` extracts them from the hand-off into the git-ignored `sounds-private/`.
+- **Drum transcription model** (Import audio): ADTOF "Frame_RNN" by Mickaël Zehren, Mattia Alunno and Paolo
+  Bientinesi ([paper](https://doi.org/10.3390/signals4040042), [code and weights](https://github.com/MZehren/ADTOF)),
+  under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): non-commercial use, with attribution.
+  The weights are converted unchanged into `public/models/adtof/frame_rnn.bin` (see the README there).
 - Icons were drawn for this design system; the brand mark is the wordmark set in type.
 
 Report a bug: https://github.com/PhamThuyAnh/tap-tap/issues

@@ -52,6 +52,7 @@ const ICONS = {
   ],
   download: [['path', { d: 'M12 4v11M7 10.5l5 5 5-5M5 20h14' }]],
   upload: [['path', { d: 'M12 16V5M7 9.5l5-5 5 5M5 20h14' }]],
+  wave: [['path', { d: 'M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3' }]],
   printer: [
     ['path', { d: 'M7 9V4h10v5' }],
     ['rect', { x: 4, y: 9, width: 16, height: 8, rx: 2 }],

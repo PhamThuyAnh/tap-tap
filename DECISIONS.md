@@ -164,6 +164,223 @@ editor writes one sheet 600 ms after the last edit.
 - **Reading mode centres the score** (owner): on a wide window the staff stops at its natural width and used to
   sit against the left edge; `app.css` centres each staff line (`margin-inline: auto`). Editing mode is unchanged.
 
+## Import audio (Dec 2026)
+
+**Signal processing, not a model.** The owner asked for a feature that is pure code logic: no AI per session, no
+server, statically part of the app. The transcription is classic DSP in TypeScript (spectrogram, HPSS, onset curves,
+autocorrelation tempo, template decomposition) running in a Web Worker. Same input, same output.
+_Alternatives:_ an ONNX drum-transcription model in the browser (better on real mixes, but a model file, a licence to
+check and not "pure logic"); a server with source separation (Demucs) — no backend on GitHub Pages.
+
+**No YouTube or URL import.** Downloading audio from YouTube breaks its terms of service and needs a server; the owner
+dropped every YouTube-related idea (link import, embedded player, tab-audio capture). Only files the user has.
+
+**The audio is never stored or uploaded.** It is decoded, cut, analysed in memory and dropped when the dialog closes;
+only the sheet is saved. No schema change: a draft is an ordinary sheet titled "‹file› (draft)".
+
+**Templates come from the app's own synth voices.** `src/transcribe/synth.ts` is an offline copy of the recipes in
+`src/audio/drums.ts` (seeded noise, RBJ biquads), so the templates ship as code, not as audio, and the same renderer
+makes the test recordings. The private SampleFocus samples are not used (licence: in-app playback only).
+
+**2-D templates at onsets instead of NMF over the whole spectrogram.** A first version factorised the full
+spectrogram with 1-D templates (semi-adaptive NMF): a kick's falling pitch was split between the kick and the floor
+tom and hi-hats were lost. Decomposing each onset's first ~70 ms (bands × 6 frames, each template also one frame
+early and late) fixed both. On the four samples the first NMF version scored F 0.27–0.53; the
+onset-template version, with the fixes below, scores 0.92–0.98.
+
+**One tempo per sheet.** A sheet has one BPM, so the beat grid is fitted as a whole and may only drift by less than
+half a 1/16 per eight beats; a dynamic-programming tracker (Ellis 2007) slipped onto the off-beats in the syncopated
+bars of "Funk groove & break". The review offers ×2 / ÷2 and a typed BPM for octave mistakes.
+
+**Toms and cymbals must stand out more** (3× and 2.5× the sensitivity): a bass note looks a lot like a floor tom
+and noise a lot like a ride. A drum that is under 30–45 % of the loudest drum at the same onset is treated as bleed.
+
+**Limits accepted for now:** 4/4, 3/4, 2/4 only (6/8 needs an eighth-note beat unit), straight 1/16 grid (no
+triplets/swing), up to 120 s per analysis and 64 bars per draft, hi-hat pedal / cross stick / crash 2 / ride bell
+not written (pedal) or folded into snare / crash / ride.
+
+**Dialog grew an optional third action** (`altLabel`/`onAlt`/`altDisabled`) and `confirmDisabled`/`hideConfirm`, so
+the review can offer Cancel · Save to Sheets · Save & open; every existing dialog renders as before.
+
+## Import audio measured on real recordings (17 Dec 2026)
+
+**MDB Drums is the reference set** (23 MedleyDB recordings with drum, beat and downbeat annotations; drum track and
+full mix; CC BY-NC-SA 4.0, so it is cloned locally, never committed). GMD, E-GMD and ENST-Drums were not reachable
+from the build environment (their hosts are blocked there; ENST also needs a signed licence) and can be added to
+`scripts/eval/` later. The owner's goal is chart songs (K-pop, V-pop, US-UK), so the **full mix, pop/rock** row is
+the one that matters; jazz is reported apart.
+
+**First measurement was much worse than on the synth kit**: F 0.37 on full mixes, 0.49 on drum tracks (kick 0.32:
+real kicks are lower than the synth kick and were read as floor tom; snare precision 0.26: guitar and keys onsets were
+written as snare). Changes, each kept only if it helped on MDB without breaking the synth tests:
+
+| Change                                                                                                                    | Full mix | Drums only |
+| ------------------------------------------------------------------------------------------------------------------------- | -------- | ---------- |
+| first version                                                                                                             | 0.37     | 0.49       |
+| retuned / damped kick, snare, hi-hat templates                                                                            | 0.41     | 0.68       |
+| "not a drum" templates (a held note in a few bands)                                                                       | 0.58     | 0.73       |
+| (same, limited to < 3 kHz — reverted: cymbal false hits rose)                                                             | 0.55     | 0.73       |
+| toms ×4 sensitivity, 60 % bleed share                                                                                     | 0.59     | 0.76       |
+| snare must be ≥ 35 % of a kick at the same onset                                                                          | 0.59     | 0.79       |
+| bleed checked against named drums only (keeps ghost notes next to hi-hats), toms back to ×3                               | 0.66     | 0.80       |
+| second pass with kick / snare / hi-hat templates learned from the recording                                               | 0.66     | 0.82       |
+| default sensitivity 0.1 → 0.2 (the sweep peaks at 0.2–0.3); 50 instead of 80 solver iterations (same score, ~40 % faster) | 0.66     | 0.82       |
+
+The synth-kit tests were loosened to match (clean ≥ 0.82, kick ≥ 0.95, snare ≥ 0.88; with band ≥ 0.78): the toms
+and soft ride notes of "Kit showcase" are partly missed now, the price of fewer false toms on real kits.
+
+**What is left is mostly the mix, not the method.** Drum tracks score 0.82 (kick 0.97, snare 0.84), the same
+songs as full mixes 0.66 (snare 0.55). Removing the other instruments first (drum source separation) is the one change
+that would close most of that gap — but every method that does it well is a trained model (e.g. Demucs), which the
+"pure logic" rule excludes for now. Cymbals and toms are nearly never found on real kits (cymbal energy is taken by
+snare and hi-hat templates); a longer, separate check of how long a high-band sound rings is the next idea there.
+
+## Import audio, second tuning round (17 Dec 2026)
+
+The owner chose "pure DSP first, then decide on a model". To avoid tuning to the test, the 15 pop/rock tracks were
+split: 8 for tuning (alternate tracks in name order, `--set dev`), 7 held out (`--set test`). New measures: beat F
+and downbeat F (every bar start of the grid against the annotated downbeats, ±70 ms) — the earlier "bar 1 right"
+only looked at the first bar.
+
+| Change (full mix / drums only, pop/rock)                                                       | Hits F          | Snare F         | Downbeat F      |
+| ---------------------------------------------------------------------------------------------- | --------------- | --------------- | --------------- |
+| start of this round                                                                            | 0.66 / 0.82     | 0.55 / 0.84     | 0.56 / 0.66     |
+| "noise spread": a snare (1–6 kHz) or hi-hat (5–11 kHz) rise covering few bands counts for less | +0.01 dev       |                 |                 |
+| repetition prior on kick / snare / hi-hat steps (×0.85 … ×1.6 by how many bars share the step) |                 | 0.61 / 0.84     |                 |
+| harmonic change at the beat added to the bar-1 guess (weight 1; 3 hurt drum tracks)            |                 |                 | 0.63 / 0.66     |
+| **end of this round**                                                                          | **0.67 / 0.82** | **0.61 / 0.84** | **0.63 / 0.66** |
+
+Held out vs tuning half (full mix): hits F 0.68 vs 0.66 — no sign of fitting the tuning half.
+
+Tried and dropped: per-drum loudness scales (more false kicks and snares in mixes: 0.65 → 0.62), percussive
+(HPSS) patches instead of raw ones (cymbal recall up, snare down: 0.62), harmonic-series note templates for every
+semitone E1–E5 (no gain, ~40 % slower), a stronger repetition prior (×0.4 … ×1.8: same score on MDB but it erased
+fills and ghost notes on the synth kit's "Kit showcase"), and a crash detector from high-band rise, sustain and
+centroid (no feature separates MDB's crashes from hi-hats).
+
+**Where pure DSP stands**: about 0.67 on full mixes, against about 0.87 published for a trained model (ADTOF) on
+MDB Drums. Kick is solid, snare and hi-hat are right about two times in three, toms and cymbals are not found, and
+bar starts are right about two times in three. The next step, by the owner's plan, is to decide on a model.
+
+## Import audio: a drum model in the browser (19 Dec 2026)
+
+**Why a model.** Two DSP tuning rounds stopped at F 0.67 on full mixes (snare 0.61, toms and cymbals near 0): telling
+a snare from a guitar chop or a ride from a noisy mix needs learned features. Requirements kept: free to run (no API,
+no tokens, no server), static site, the audio never leaves the device.
+
+**Which model.** ADTOF Frame_RNN (Zehren et al. 2023): trained on 359 h of real music, 5 classes (kick, snare, toms,
+hi-hat, cymbals), ~450 000 weights (1.8 MB), works on full mixes directly (no source separation). Rejected: Demucs +
+DSP (80–170 MB, minutes on a phone, weights licence unclear), Beat This! (beats only; weights hosted where this
+build environment could not fetch them), paid APIs (cost per use). Licence CC BY-NC-SA 4.0: fine for a free app,
+credited in the README and next to the file; if tap&tap ever becomes commercial the model must go (the DSP fallback
+keeps the feature working).
+
+**No ML library.** The network is small and fixed, so it is written out: `frameRnn.ts` (plain TypeScript, the
+reference and fallback) and `kernels.c` → WebAssembly SIMD (matrix multiply, 3 × 3 conv + ReLU + batch norm, max
+pool with TensorFlow "same" padding, Keras GRU with reset-after; 13 KB, base64 in `kernelsWasm.ts`, rebuilt with
+`npm run model:kernels`). ONNX Runtime Web would add ~10 MB of runtime for the same result. The two engines agree to
+~1e-6; the output matches ADTOF's own transcription of its test file (kick 63/63, snare 35/35, cymbals 12/12).
+Weights are read from the official TensorFlow checkpoint with numpy only (`scripts/models/adtof_convert.py`).
+
+**Input exactly as in training.** madmom's processing is reproduced (A4-aligned log filterbank with unique bins,
+symmetric Hann window, frame i centred on sample 441·i, log10(1 + x)); the ADTOF-pytorch port's simplified features
+and zero-padded pooling were not copied.
+
+**Speed.** JS engine: 120 s in ~16 s; WebAssembly SIMD: ~1.9 s single-threaded; split over min(4, cores) Workers,
+each slice with 400 frames (4 s) of overlap as the authors do for long tracks (onsets identical but for a few ±10 ms
+ties). Each Worker also does its share of the harmonic/percussive split used for the bar-1 guess. Measured in
+Chromium (production build, 2 cores): 2.7 s for 120 s, against 7.4 s for the DSP detector. _Superseded by the
+three-step split below (19 Dec 2026)._
+
+**Post-processing choices** (MDB dev half, confirmed on the held-out half): ADTOF's own thresholds kept (scaling
+any other class did not help); toms need 1.5× (toms F 0.46 → 0.63 on the held-out half); the repetition prior kept.
+Bar 1: the "first clear hit" nudge now counts back along the grid when the song starts before the first tracked beat
+(it went to the wrong phase before) — downbeat F 0.73 → 0.86 with the model, 0.63 → 0.69 with DSP.
+
+**Default, not an option.** The model is both more accurate and faster, so there is no switch: it is always tried
+first, and the DSP detector runs only if the model can't be loaded or run (a note in the review says so).
+
+## Import audio: faster, and the written lanes told apart (19 Dec 2026)
+
+Owner: "make it as accurate and as quick as it can be". Measured first (Node, single thread, 125 s of music):
+features 1.0 s, network 2.8 s (78 % of it the convolutions), harmonic/percussive split 0.76 s, beat grid 0.2 s; in
+the browser 4 Workers took 1.6–1.9 s for 120 s, with a 0.3 s stall after the network and 0.2 s of finishing.
+
+**Where the time went, and what changed.**
+
+- **FFT with tables** (bit-reversal and twiddles precomputed, the first two stages without multiplies): 1.55× on the
+  transform, identical output to 1e-12. **Median filters as sorted windows** (the time median slides along each
+  band by insertion and removal, the frequency median is insertion-sorted) instead of a sort per cell: 3× on the
+  split, identical to 2e-6. Both also serve the DSP fallback.
+- **Beat grid fitted coarse-to-fine** (phase at whole frames for every period, then quarter frames around the best
+  three): 4× on the fit, same result on every MDB track.
+- **The network in three steps across Workers.** The convolutional part is local (4 frames of context) and exact on
+  any slice, while the recurrent part has a long memory: 400 frames of overlap still moved 1 % of the onsets against
+  a single run, and 800 moved 0.8 %. So each Worker now convolves exactly its slice (step 1, the costly part, no
+  overlap), keeps the projection, and sends its first and last 800 rows back; then it runs the recurrence over its
+  slice between its neighbours' rows (step 2: 8 s of warm-up either side at a tenth of the cost of convolving them);
+  the first Worker, already loaded, does the finishing step (step 3) instead of a fresh one. With no overlap to pay
+  for, a slice can be as short as 10 s: up to min(8, cores) Workers. The Workers start while the part is resampled,
+  and the model's download starts when a file is chosen. `model.test.ts` checks the split is exact with full
+  warm-up and close with 1 s of it.
+- **The bar means what it shows**: the slices report features 22 %, convolutions 68 %, split 10 %; the whole 90 %
+  for the slices, 10 % for the finish. (Before, the bar sat at 90 % through the split and the finish.)
+
+Measured in Chromium, production build, 120 s of music (Disco), from the first frame of the progress card:
+
+| Workers   | before    | after      |
+| --------- | --------- | ---------- |
+| 2 (cores) | ~3 s      | 1.9 s      |
+| 4         | 1.6–1.9 s | 1.15–1.2 s |
+| 8         | –         | 0.95–1.0 s |
+
+The convolutions (now ~60 % of a Worker's time) are the remaining cost; a faster `kernels.c` (direct convolution
+with register blocking instead of im2col + GEMM) is the next step, and needs a wasm32 clang, which this machine
+does not have.
+
+**The lanes the model does not name.** The model says hi-hat, cymbal, tom; which hi-hat, cymbal and tom the app
+decided by rules never measured. A fourth level in `scripts/eval` now scores, on the matched onsets, what MDB
+annotates finer (CHH/OHH, CRC/RDC/…, HIT/MHT/HFT/LFT) against what is written. Pop/rock, full mixes (drum-only in
+brackets), chosen on the dev half and confirmed on the other:
+
+- **Open hi-hat**: was "the top band 50–90 ms later keeps 30 % of its peak" → 75 % right (89 %), a quarter of the
+  closed hats written open. Now 100–160 ms later and 50 %: **96 % (98 %)**. The rest of the mix sustains in those
+  bands, hence the later window.
+- **Crash vs ride**: was "two more cymbals within two beats → ride" → 76 % (77 %), two crashes in three written as
+  ride (rock crashes come every bar). Now a cymbal whose top band keeps 65 % of its peak 100–160 ms later rings:
+  crash; else fewer than four strong cymbals within two beats: crash; else ride: **97 % (97 %)**.
+- **Which tom**: was 38 % (11 %): floor toms written as tom 1 or tom 2, because a few kicks and low snares the
+  model took for toms (strength under the review's tom bar, so never written) split the pitch groups, and a lone
+  group went to tom 1 above a 110 Hz centroid (every floor tom in MDB measures 108–231 Hz). Now the groups come
+  from the toms the review would write, a group needs a quarter of them, and a lone group is the floor tom below
+  240 Hz: **100 % (95 %)**. Three tracks have toms; the thresholds are a judgement, not a fit.
+- Bar 1 "ok" counts a start a whole number of bars before the first annotated downbeat (a pickup bar): Britpop
+  starts two beats before its first downbeat and was scored wrong for writing them. 80 % → 87 %.
+
+Hits, tempo and beats are unchanged (F 0.93, beat F 0.97, downbeat F 0.86 on pop/rock full mixes): those are the
+model's and the grid's, and were not touched.
+
+## Import audio gets its own tab (19 Dec 2026)
+
+**A third tab instead of a dialog in Sheets** (owner). The nav reads Metronome · Sheets · Import audio (`PAGES` in
+`src/data/types.ts`, icon `wave`); the page track is `--pages` wide, so a fourth page only needs its slot. The Import
+audio button left the Sheets header.
+
+- **The page:** the header (title + the intro that used to open the dialog), then one glass card with the steps; the
+  actions sit under the card: _Choose another file_ + _Analyse_ while choosing the part, _Cancel_ while listening,
+  _Back_ (to the part) + _Save to Sheets_ + _Save & open_ on the review. Enter in From / To analyses.
+- **Saving moves to App** (`saveAudio`): the draft goes first in the list under a unique name (`uniqueTitle`, now
+  exported from `SheetLibrary`), then the Sheets tab opens, with the "Saved to Sheets" toast (a `notice` prop of
+  `SheetLibrary`) or the draft's editor for _Save & open_. An editor that was open on Sheets is closed for a plain
+  save; its edits are already in the list that is written. The Import audio page then starts over (the audio is
+  dropped), as closing the dialog did.
+- **Switching tabs keeps the import where it was**, including a running analysis: the audio stays in memory only, never
+  stored. Leaving the tab is not "Cancel".
+- **Narrow screens (≤ 640 px):** the nav did not fit at phone width even with two tabs (the tools were off screen); with
+  three, focusing the third tab scrolled the whole app sideways. The tabs now get their own row under the logo and the
+  tools, and `.tt-app` uses `overflow: clip` (a `hidden` box can still be scrolled by focus).
+- Tour: "Two pages" became "Three pages", plus one step on the Import audio page (the file button).
+
 ## Code structure
 
 - `src/audio/` splits the bundle's audio into context + warm-up, clock, click sets, voice counts (URL-loaded with

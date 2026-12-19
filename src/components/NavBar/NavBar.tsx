@@ -3,7 +3,7 @@ import { cx } from '@/lib/cx';
 import { detectLang } from '@/lib/dom';
 import { useControlled } from '@/hooks/useControlled';
 import { t, type Strings } from '@/i18n';
-import { type Lang, type Page, type ThemeId } from '@/data/types';
+import { PAGES, type Lang, type Page, type ThemeId } from '@/data/types';
 import { Icon } from '../Icon/Icon';
 import { IconButton } from '../IconButton/IconButton';
 import { SegmentedControl } from '../SegmentedControl/SegmentedControl';
@@ -22,7 +22,7 @@ export const THEMES: { id: ThemeId; sw: [string, string, string] }[] = [
 export const THEME_IDS: ThemeId[] = THEMES.map((th) => th.id);
 export const isThemeId = (v: unknown): v is ThemeId => typeof v === 'string' && (THEME_IDS as string[]).includes(v);
 
-const PAGES: Page[] = ['metronome', 'sheets'];
+const PAGE_ICON = { metronome: 'metronome', sheets: 'sheet', audio: 'wave' } as const;
 
 interface LookMenuProps {
   copy: Strings;
@@ -105,7 +105,7 @@ export interface NavBarProps {
   className?: string;
 }
 
-/** Wordmark, the two page tabs with a sliding pill, EN/VI, the look menu, tour and shortcuts buttons. */
+/** Wordmark, the page tabs with a sliding pill, EN/VI, the look menu, tour and shortcuts buttons. */
 export function NavBar(props: NavBarProps) {
   const [lang, setLang] = useControlled<Lang>(props.lang, props.defaultLang || detectLang(), props.onLangChange);
   const [page, setPage] = useControlled<Page>(props.page, props.defaultPage || 'metronome', props.onPageChange);
@@ -166,7 +166,7 @@ export function NavBar(props: NavBarProps) {
               className={cx('tt-nav__link', on && 'is-active')}
               onClick={() => setPage(id)}
             >
-              <Icon name={id === 'metronome' ? 'metronome' : 'sheet'} size={18} />
+              <Icon name={PAGE_ICON[id]} size={18} />
               <span className="tt-nav__text">{s.nav[id]}</span>
             </button>
           );

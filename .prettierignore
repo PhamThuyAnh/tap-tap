@@ -9,3 +9,4 @@ tap-tap-design-handoff
 src/styles/tokens.css
 src/styles/components.css
 package-lock.json
+src/transcribe/model/kernelsWasm.ts
