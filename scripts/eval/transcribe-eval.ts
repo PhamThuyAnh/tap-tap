@@ -100,6 +100,48 @@ const OURS: Record<DrumClass, string> = {
   ride: 'CY',
 };
 const CLASSES = ['KD', 'SD', 'HH', 'TT', 'CY'];
+/* MDB subclasses → the lane the app should write (level D); SD subclasses all count as the snare */
+const SUBLANE: Record<string, string> = {
+  CHH: 'closed',
+  OHH: 'open',
+  HIT: 'tom1',
+  MHT: 'tom2',
+  HFT: 'floor',
+  LFT: 'floor',
+  CRC: 'crash',
+  CHC: 'crash',
+  SPC: 'crash',
+  RDC: 'ride',
+  RDB: 'ride',
+};
+interface SubOnset extends TimedOnset {
+  sub: string;
+}
+/** ref → est confusion of the sub-lanes on the matched onsets of HH, TT and CY (closest pairs within ±50 ms). */
+function matchSub(ref: SubOnset[], est: SubOnset[]): Record<string, Record<string, number>> {
+  const out: Record<string, Record<string, number>> = {};
+  for (const cls of ['HH', 'TT', 'CY']) {
+    const r = ref.filter((o) => o.cls === cls);
+    const e = est.filter((o) => o.cls === cls);
+    const pairs: Array<[number, number, number]> = [];
+    for (let i = 0; i < r.length; i++)
+      for (let j = 0; j < e.length; j++) {
+        const d = Math.abs(r[i]!.t - e[j]!.t);
+        if (d <= 0.05) pairs.push([d, i, j]);
+      }
+    pairs.sort((a, b) => a[0] - b[0]);
+    const usedR = new Set<number>();
+    const usedE = new Set<number>();
+    for (const [, i, j] of pairs) {
+      if (usedR.has(i) || usedE.has(j)) continue;
+      usedR.add(i);
+      usedE.add(j);
+      const key = r[i]!.sub + '→' + e[j]!.sub;
+      (out[cls] ||= {})[key] = (out[cls]![key] ?? 0) + 1;
+    }
+  }
+  return out;
+}
 
 function readPairs(file: string): Array<[number, string]> {
   return fs
@@ -127,6 +169,8 @@ interface TrackResult {
   downbeatF: number;
   hits: { classes: Record<string, OnsetScore>; all: OnsetScore };
   sweep: Record<string, { tp: number; fp: number; fn: number }>;
+  /** per class, 'annotated→written' sub-lane counts on the matched onsets */
+  subs: Record<string, Record<string, number>>;
 }
 
 /* the hits the sheet would get: after the sensitivity, the repetition prior and the lane switches */
@@ -177,6 +221,7 @@ for (const mix of MIXES) {
     const bpm = r.doc.bpm;
     const near = (v: number, w: number): boolean => Math.abs(v - w) / w <= 0.04;
     const downbeats = beats.filter((b) => b.pos === 1).map((b) => b.t);
+    const barLen = downbeats.length > 1 ? downbeats[1]! - downbeats[0]! : (per * 60) / refBpm;
     const inSong = (t: number): boolean => t >= beats[0]!.t - 0.1 && t <= beats[beats.length - 1]!.t + 0.1;
     const beatF = scoreOnsets(
       beats.map((b) => ({ t: b.t, cls: 'b' })),
@@ -194,6 +239,11 @@ for (const mix of MIXES) {
       0.05,
       ignore,
     );
+    /* level D: on the matched onsets, the finer choice the app makes: open or closed hi-hat, crash or ride, which tom */
+    const subs = matchSub(
+      sub.filter(([, s]) => SUB[s]).map(([t, s]) => ({ t, cls: SUB[s]!, sub: SUBLANE[s] ?? s })),
+      r.hits.map((h) => ({ t: h.t, cls: OURS[h.cls], sub: h.cls === 'hihat' ? (h.open ? 'open' : 'closed') : h.cls })),
+    );
     const sweep: TrackResult['sweep'] = {};
     for (const s of SWEEP) {
       const sc = scoreOnsets(ref, estimated(a, review, s), 0.05, ignore).all;
@@ -209,12 +259,16 @@ for (const mix of MIXES) {
       bpm,
       tempo1: near(bpm, refBpm),
       tempo2: [1, 2, 0.5, 3, 1 / 3].some((k) => near(bpm, refBpm * k)),
-      bar1: downbeats.some((d) => Math.abs(d - r.start) < 0.07),
+      /* bar 1 on an annotated downbeat, or a whole number of bars before the first one (a pickup bar) */
+      bar1:
+        downbeats.some((d) => Math.abs(d - r.start) < 0.07) ||
+        (r.start < downbeats[0]! && Math.abs((((downbeats[0]! - r.start) / barLen + 0.5) % 1) - 0.5) * barLen < 0.07),
       onBeat: beats.some((b) => Math.abs(b.t - r.start) < 0.07),
       beatF,
       downbeatF,
       hits,
       sweep,
+      subs,
     };
     results.push(res);
     const f = (c: string): string => (hits.classes[c] ? hits.classes[c]!.f.toFixed(2) : '  - ');
@@ -302,6 +356,25 @@ for (const mix of MIXES) {
       }).join(' | ') +
       ' |',
   );
+}
+lines.push('', '## Sub-lanes on the matched onsets (pop / rock): annotated → written', '');
+for (const mix of MIXES) {
+  const list = results.filter((r) => r.mix === mix && !r.jazz);
+  for (const cls of ['HH', 'CY', 'TT']) {
+    const conf: Record<string, number> = {};
+    for (const r of list) for (const [k, v] of Object.entries(r.subs[cls] ?? {})) conf[k] = (conf[k] ?? 0) + v;
+    const total = Object.values(conf).reduce((a, b) => a + b, 0);
+    const right = Object.entries(conf)
+      .filter(([k]) => k.split('→')[0] === k.split('→')[1])
+      .reduce((a, [, v]) => a + v, 0);
+    lines.push(
+      `- ${mix} · ${cls}: ${pct(right, total)} right of ${total} · ` +
+        Object.entries(conf)
+          .sort((a, b) => b[1] - a[1])
+          .map(([k, v]) => `${k} ${v}`)
+          .join(', '),
+    );
+  }
 }
 lines.push(
   '',
