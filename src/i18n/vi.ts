@@ -286,6 +286,8 @@ export const vi: Strings = {
     analyse: 'Phân tích',
     analysing: 'Đang nghe…',
     stage: {
+      download: 'Tải model nhận diện trống',
+      listen: 'Nghe từng loại trống',
       spectrum: 'Đọc âm thanh',
       separate: 'Tách tiếng trống khỏi phần còn lại',
       tempo: 'Tìm nhịp',
@@ -309,6 +311,8 @@ export const vi: Strings = {
     summary: '{n} nốt trong {b} ô nhịp',
     none: 'Không có nốt nào ở độ nhạy này — kéo về phía “nhiều nốt hơn”.',
     draftNote: 'Đây là bản nháp: hãy nghe lại và sửa trong editor.',
+    basic:
+      'Không tải được model nhận diện trống (mất mạng?), nên đã dùng bộ nhận diện cơ bản: bạn sẽ phải sửa nhiều hơn. Thử lại khi có mạng để có bản nháp tốt hơn.',
     draft: '(nháp)',
     save: 'Lưu vào Sheets',
     saveOpen: 'Lưu & mở',

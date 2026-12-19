@@ -8,7 +8,10 @@
    A. hits: each detected drum vs the annotated onsets (±50 ms, per drum class), after the review's default filter;
    B. tempo (within 4 %, and "within 4 % allowing ×2 ÷2 ×3 ÷3") and bar 1 (is the guessed bar start on an annotated
       downbeat?);
-   C. a sensitivity sweep of level A, to check the default slider position. */
+   C. a sensitivity sweep of level A, to check the default slider position.
+
+   --engine dsp (default) measures the DSP detector; --engine model the ADTOF model ("high accuracy" mode, weights
+   from public/models/adtof/frame_rnn.bin). */
 import fs from 'node:fs';
 import path from 'node:path';
 import { analyze, type Analysis } from '../../src/transcribe/analyze';
@@ -16,7 +19,11 @@ import { type DrumClass } from '../../src/transcribe/detect';
 import { scoreOnsets, type OnsetScore, type TimedOnset } from '../../src/transcribe/evaluate';
 import { defaultReview, toSheet } from '../../src/transcribe/quantize';
 import { type Meter } from '../../src/data/types';
-import { readWav, toAnalysisRate } from './wav';
+import { analyzeModel } from '../../src/transcribe/model/analyzeModel';
+import { MODEL_SR } from '../../src/transcribe/model/features';
+import { parseWeights } from '../../src/transcribe/model/frameRnn';
+import { SR } from '../../src/transcribe/dsp';
+import { readWav, resample } from './wav';
 
 const args = process.argv.slice(2);
 const arg = (k: string, d = ''): string => {
@@ -35,6 +42,15 @@ const ONLY = arg('only') ? arg('only').split(',') : null;
 const SET = arg('set');
 const POP_ONLY = SET === 'pop' || SET === 'dev' || SET === 'test';
 const OUT = arg('out', 'eval-report');
+const ENGINE = arg('engine', 'dsp');
+const WEIGHTS =
+  ENGINE === 'model'
+    ? (() => {
+        const b = fs.readFileSync('public/models/adtof/frame_rnn.bin');
+        return parseWeights(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+      })()
+    : null;
+const RATE = ENGINE === 'model' ? MODEL_SR : SR;
 
 /* the genres closest to the app's target (pop, rock, dance) vs jazz (swing, brushes: known not to fit a straight grid) */
 const JAZZ = new Set([
@@ -152,9 +168,9 @@ for (const mix of MIXES) {
       .sort((x, y) => x - y);
     const refBpm = 60 / gaps[gaps.length >> 1]!;
 
-    const x = toAnalysisRate(readWav(audio));
+    const x = resample(readWav(audio), RATE);
     const t0 = performance.now();
-    const a = analyze(x);
+    const a = ENGINE === 'model' ? analyzeModel(x, WEIGHTS) : analyze(x);
     const ms = performance.now() - t0;
     const review = { ...defaultReview(), meter };
     const r = toSheet(a, review, name);
@@ -187,7 +203,7 @@ for (const mix of MIXES) {
       name: name.replace('MusicDelta_', ''),
       mix,
       jazz: JAZZ.has(name.replace('MusicDelta_', '')),
-      seconds: x.length / 22050,
+      seconds: x.length / RATE,
       ms,
       refBpm,
       bpm,
@@ -237,13 +253,13 @@ const pct = (n: number, d: number): string => (d ? Math.round((100 * n) / d) + '
 const lines: string[] = [
   '# Import audio on MDB Drums',
   '',
-  `Generated ${new Date().toISOString().slice(0, 16)} · window ±50 ms · default review`,
+  `Generated ${new Date().toISOString().slice(0, 16)} · engine ${ENGINE} · window ±50 ms · default review`,
   '',
 ];
 lines.push(
-  '| Set | Tracks | F (all) | Precision | Recall | Kick | Snare | Hi-hat | Toms | Cymbals | Tempo ok | Tempo ok ×/÷ | Bar 1 ok |',
+  '| Set | Tracks | F (all) | Precision | Recall | Kick | Snare | Hi-hat | Toms | Cymbals | Tempo ok | Tempo ok ×/÷ | Bar 1 ok | Beat F | Downbeat F |',
 );
-lines.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+lines.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
 for (const mix of MIXES) {
   for (const [label, filter] of [
     ['pop / rock', (r: TrackResult) => !r.jazz],

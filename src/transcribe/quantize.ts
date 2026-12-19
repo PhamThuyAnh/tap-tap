@@ -39,6 +39,11 @@ export const DEFAULT_LANES: Record<DrumClass, boolean> = {
     ride): they must stand this many times higher than the sensitivity. */
 export const CLASS_FACTOR: Partial<Record<DrumClass, number>> = { tom1: 3, tom2: 3, floor: 3, crash: 2.5, ride: 2.5 };
 
+/** The same for the model's hits ("high accuracy"): its strengths already carry its own per-class thresholds; only
+    toms need more (the model's weakest class: other low drums and bass notes pass for toms). Chosen on the MDB
+    tuning half, confirmed on the held-out half (toms F 0.46 → 0.63). */
+export const MODEL_CLASS_FACTOR: Partial<Record<DrumClass, number>> = { tom1: 1.5, tom2: 1.5, floor: 1.5 };
+
 export function defaultReview(): ReviewOptions {
   return { meter: '4/4', factor: 1, shift: 0, sensitivity: 0.2, lanes: { ...DEFAULT_LANES } };
 }
@@ -102,22 +107,27 @@ export function guessDownbeat(
   harm?: { fps: number; values: Float32Array },
 ): number {
   const first = hits.find((h) => h.strength >= 0.5 && (h.cls === 'kick' || h.cls === 'crash' || h.cls === 'snare'));
-  let firstBeat = -1;
-  if (first) {
+  /* phase of the beat nearest the first clear hit; a hit before the tracked grid counts back along it */
+  let firstPhase = -1;
+  if (first && beats.length) {
     let d = Infinity;
+    let idx = 0;
     beats.forEach((t, i) => {
       if (Math.abs(t - first.t) < d) {
         d = Math.abs(t - first.t);
-        firstBeat = i;
+        idx = i;
       }
     });
+    const p0 = beats.length > 1 ? beats[1]! - beats[0]! : 0.5;
+    if (first.t < beats[0]! - p0 / 2) idx = -Math.round((beats[0]! - first.t) / p0);
+    firstPhase = ((idx % beatsPerBar) + beatsPerBar) % beatsPerBar;
   }
   const kicks = hits.filter((h) => h.cls === 'kick').map((h) => h.strength);
   const bonus = 1.5 * (median(kicks) || 1);
   const drums: number[] = [];
   const chords: number[] = [];
   for (let ph = 0; ph < beatsPerBar; ph++) {
-    let s = firstBeat >= 0 && firstBeat % beatsPerBar === ph ? bonus : 0;
+    let s = firstPhase === ph ? bonus : 0;
     let h = 0;
     for (let i = ph; i < beats.length; i += beatsPerBar) {
       const t = beats[i]!;
@@ -177,7 +187,8 @@ export function toSheet(a: Analysis, o: ReviewOptions, title: string): Transcrip
   const spb = g.spb;
   const perBar = B * spb;
   const grid = beatGrid(a, o);
-  const need = (h: DrumHit): number => o.sensitivity * (CLASS_FACTOR[h.cls] ?? 1);
+  const factor = a.source === 'model' ? MODEL_CLASS_FACTOR : CLASS_FACTOR;
+  const need = (h: DrumHit): number => o.sensitivity * (factor[h.cls] ?? 1);
   const base = a.hits.filter((h) => h.strength >= need(h));
   const baseUse = base.filter((h) => o.lanes[h.cls]);
 

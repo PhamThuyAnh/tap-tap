@@ -16,6 +16,8 @@ export interface Analysis {
   hits: DrumHit[];
   /** harmonic change over time (see rhythm.ts), for telling beat 1 from beat 3 */
   harm?: { fps: number; values: Float32Array };
+  /** which detector found the hits: the DSP one (default) or the ADTOF model ("high accuracy") */
+  source?: 'dsp' | 'model';
 }
 
 export type Progress = (stage: 'spectrum' | 'separate' | 'tempo' | 'drums', p: number) => void;

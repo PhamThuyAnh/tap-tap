@@ -204,6 +204,8 @@ test.describe('import audio', () => {
     const summary = dlg.getByTestId('audio-summary');
     await expect(summary).toContainText('96 BPM · 4/4', { timeout: 30_000 });
     await expect(summary).toContainText('in 8 bars');
+    /* the drum model did it (no "basic detector" note) */
+    await expect(dlg.getByTestId('audio-basic')).toHaveCount(0);
     await dlg.getByRole('button', { name: 'Save to Sheets' }).click();
     await expect(dlg).toBeHidden();
     await expect(page.locator('.tt-toast--success')).toContainText('Saved to Sheets');
@@ -238,6 +240,19 @@ test.describe('import audio', () => {
     await expect(page.locator('.tt-editor')).toBeVisible();
     await expect(page.locator('.tt-editor__title')).toHaveValue('Funk loop (draft) (1)');
     await expect(page.locator('.tt-pad.is-on').first()).toBeVisible();
+  });
+
+  test('without the drum model (offline) it falls back to the basic detector and says so', async ({ page }) => {
+    const file = recording();
+    await page.route('**/models/adtof/frame_rnn.bin', (r) => r.fulfill({ status: 404 }));
+    await open(page);
+    await page.click('[data-page="sheets"]');
+    await page.getByRole('button', { name: 'Import audio' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Import audio' });
+    await dlg.getByTestId('audio-file').setInputFiles(file);
+    await dlg.getByRole('button', { name: 'Analyse' }).click();
+    await expect(dlg.getByTestId('audio-summary')).toContainText('96 BPM · 4/4', { timeout: 30_000 });
+    await expect(dlg.getByTestId('audio-basic')).toContainText('basic detector');
   });
 
   test('Cancel on the review saves nothing', async ({ page }) => {

@@ -30,7 +30,8 @@
     "e2e": "playwright test",
     "e2e:ui": "playwright test --ui",
     "check": "npm run lint && npm run typecheck && npm run test",
-    "eval:transcribe": "vite-node scripts/eval/transcribe-eval.ts --"
+    "eval:transcribe": "vite-node scripts/eval/transcribe-eval.ts --",
+    "model:kernels": "sh scripts/models/build-kernels.sh"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",

@@ -298,6 +298,8 @@ export const en = {
     analyse: 'Analyse',
     analysing: 'Listening…',
     stage: {
+      download: 'Loading the drum model',
+      listen: 'Listening for each drum',
       spectrum: 'Reading the sound',
       separate: 'Separating the drums from the rest',
       tempo: 'Finding the beat',
@@ -321,6 +323,8 @@ export const en = {
     summary: '{n} notes in {b} bars',
     none: 'No notes at this sensitivity — slide it towards “more notes”.',
     draftNote: 'A draft: listen back and fix it in the editor.',
+    basic:
+      'The drum model couldn’t be loaded (offline?), so the basic detector was used: expect more to fix. Try again when online for a better draft.',
     draft: '(draft)',
     save: 'Save to Sheets',
     saveOpen: 'Save & open',

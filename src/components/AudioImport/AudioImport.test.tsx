@@ -21,14 +21,14 @@ const ANALYSIS: Analysis = {
     ...[0, 2, 4, 6, 8, 10, 12, 14].map((s) => ({ t: step(s), cls: 'hihat' as const, strength: 0.6, level: 0.6 })),
     { t: step(6), cls: 'snare' as const, strength: 0.06, level: 0.06 },
   ].sort((a, b) => a.t - b.t),
+  source: 'model',
 };
 const cancel = vi.fn();
 vi.mock('@/transcribe/client', () => ({
   MAX_SECTION: 120,
   canTranscribe: () => true,
   decodeFile: vi.fn(async () => ({ duration: 95.5 }) as AudioBuffer),
-  prepare: vi.fn(async () => new Float32Array(10)),
-  runAnalysis: vi.fn(() => ({ promise: Promise.resolve(ANALYSIS), cancel })),
+  transcribe: vi.fn(() => ({ promise: Promise.resolve(ANALYSIS), cancel })),
 }));
 
 const wav = (): File => new File([new Uint8Array(64)], 'My Groove.mp3', { type: 'audio/mpeg' });
@@ -53,6 +53,8 @@ describe('AudioImport', () => {
     render(<AudioImport open onCancel={() => {}} onSave={onSave} />);
     await toReview(user);
     expect(screen.getByTestId('audio-summary')).toHaveTextContent('16 notes in 2 bars · 120 BPM · 4/4');
+    /* the drum model ran: no "basic detector" note */
+    expect(screen.queryByTestId('audio-basic')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Save to Sheets' }));
     expect(onSave).toHaveBeenCalledTimes(1);
     const [doc, openAfter] = onSave.mock.calls[0]!;

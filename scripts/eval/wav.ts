@@ -50,17 +50,17 @@ export function readWav(file: string): Wav {
   throw new Error('no audio data: ' + file);
 }
 
-/** Low-pass below the new Nyquist (two biquads), then linear interpolation to SR. */
-export function toAnalysisRate(w: Wav): Float32Array {
-  if (w.sr === SR) return w.mono;
+/** Low-pass below the new Nyquist (two biquads), then linear interpolation to `sr`. */
+export function resample(w: Wav, sr: number): Float32Array {
+  if (w.sr === sr) return w.mono;
   const x = Float32Array.from(w.mono);
-  if (w.sr > SR) {
-    biquad(x, w.sr, 'lowpass', SR * 0.45, 0.54);
-    biquad(x, w.sr, 'lowpass', SR * 0.45, 1.31);
+  if (w.sr > sr) {
+    biquad(x, w.sr, 'lowpass', sr * 0.45, 0.54);
+    biquad(x, w.sr, 'lowpass', sr * 0.45, 1.31);
   }
-  const n = Math.floor((x.length * SR) / w.sr);
+  const n = Math.floor((x.length * sr) / w.sr);
   const out = new Float32Array(n);
-  const k = w.sr / SR;
+  const k = w.sr / sr;
   for (let i = 0; i < n; i++) {
     const p = i * k;
     const j = Math.floor(p);
@@ -68,4 +68,9 @@ export function toAnalysisRate(w: Wav): Float32Array {
     out[i] = x[j]! * (1 - f) + (x[j + 1] ?? 0) * f;
   }
   return out;
+}
+
+/** Mono at the analysis rate (SR). */
+export function toAnalysisRate(w: Wav): Float32Array {
+  return resample(w, SR);
 }

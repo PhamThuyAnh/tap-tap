@@ -262,6 +262,43 @@ centroid (no feature separates MDB's crashes from hi-hats).
 MDB Drums. Kick is solid, snare and hi-hat are right about two times in three, toms and cymbals are not found, and
 bar starts are right about two times in three. The next step, by the owner's plan, is to decide on a model.
 
+## Import audio: a drum model in the browser (19 Dec 2026)
+
+**Why a model.** Two DSP tuning rounds stopped at F 0.67 on full mixes (snare 0.61, toms and cymbals near 0): telling
+a snare from a guitar chop or a ride from a noisy mix needs learned features. Requirements kept: free to run (no API,
+no tokens, no server), static site, the audio never leaves the device.
+
+**Which model.** ADTOF Frame_RNN (Zehren et al. 2023): trained on 359 h of real music, 5 classes (kick, snare, toms,
+hi-hat, cymbals), ~450 000 weights (1.8 MB), works on full mixes directly (no source separation). Rejected: Demucs +
+DSP (80–170 MB, minutes on a phone, weights licence unclear), Beat This! (beats only; weights hosted where this
+build environment could not fetch them), paid APIs (cost per use). Licence CC BY-NC-SA 4.0: fine for a free app,
+credited in the README and next to the file; if tap&tap ever becomes commercial the model must go (the DSP fallback
+keeps the feature working).
+
+**No ML library.** The network is small and fixed, so it is written out: `frameRnn.ts` (plain TypeScript, the
+reference and fallback) and `kernels.c` → WebAssembly SIMD (matrix multiply, 3 × 3 conv + ReLU + batch norm, max
+pool with TensorFlow "same" padding, Keras GRU with reset-after; 13 KB, base64 in `kernelsWasm.ts`, rebuilt with
+`npm run model:kernels`). ONNX Runtime Web would add ~10 MB of runtime for the same result. The two engines agree to
+~1e-6; the output matches ADTOF's own transcription of its test file (kick 63/63, snare 35/35, cymbals 12/12).
+Weights are read from the official TensorFlow checkpoint with numpy only (`scripts/models/adtof_convert.py`).
+
+**Input exactly as in training.** madmom's processing is reproduced (A4-aligned log filterbank with unique bins,
+symmetric Hann window, frame i centred on sample 441·i, log10(1 + x)); the ADTOF-pytorch port's simplified features
+and zero-padded pooling were not copied.
+
+**Speed.** JS engine: 120 s in ~16 s; WebAssembly SIMD: ~1.9 s single-threaded; split over min(4, cores) Workers,
+each slice with 400 frames (4 s) of overlap as the authors do for long tracks (onsets identical but for a few ±10 ms
+ties). Each Worker also does its share of the harmonic/percussive split used for the bar-1 guess. Measured in
+Chromium (production build, 2 cores): 2.7 s for 120 s, against 7.4 s for the DSP detector.
+
+**Post-processing choices** (MDB dev half, confirmed on the held-out half): ADTOF's own thresholds kept (scaling
+any other class did not help); toms need 1.5× (toms F 0.46 → 0.63 on the held-out half); the repetition prior kept.
+Bar 1: the "first clear hit" nudge now counts back along the grid when the song starts before the first tracked beat
+(it went to the wrong phase before) — downbeat F 0.73 → 0.86 with the model, 0.63 → 0.69 with DSP.
+
+**Default, not an option.** The model is both more accurate and faster, so there is no switch: it is always tried
+first, and the DSP detector runs only if the model can't be loaded or run (a note in the review says so).
+
 ## Code structure
 
 - `src/audio/` splits the bundle's audio into context + warm-up, clock, click sets, voice counts (URL-loaded with

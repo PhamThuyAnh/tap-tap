@@ -84,4 +84,15 @@ nothing pushed or deployed (see `PUBLISH.md`).
 - [x] Dev / held-out split of the MDB pop/rock tracks; beat F and downbeat F in the report
 - [x] Noise-spread check for snare and hi-hat, repetition prior (kick / snare / hi-hat), harmonic change in the
       bar-1 guess — full mix 0.66 → 0.67 (snare 0.55 → 0.61, downbeat F 0.56 → 0.63)
-- [ ] Decide on a model (drum separation or a transcription model in the browser) — the DSP route is at its ceiling
+- [x] Decide on a model (drum separation or a transcription model in the browser) — the DSP route is at its ceiling
+      (see Phase 9)
+
+## Phase 9 — drum model in the browser (Dec 2026)
+
+- [x] ADTOF Frame_RNN weights converted from the official checkpoint with numpy only (`scripts/models/adtof_convert.py`)
+- [x] madmom-exact input features, the network in TypeScript (reference) and WebAssembly SIMD (`kernels.c`), the
+      authors' peak picking; output checked against ADTOF's own transcription of a test file
+- [x] Split over up to four Workers with 4 s overlap; DSP detector kept as the offline fallback, with a note
+- [x] MDB pop/rock full mix 0.67 → 0.93, downbeat F 0.63 → 0.86; 120 s in 2.7 s instead of 7.4 s (2 cores)
+- [ ] Play the original audio in sync with the draft (slow down, loop) — later
+- [ ] Optional: tom pitch and crash/ride from the model itself (needs a model with more classes)

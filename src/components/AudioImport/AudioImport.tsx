@@ -4,7 +4,7 @@ import { t } from '@/i18n';
 import { BPM_MAX, BPM_MIN } from '@/data/lanes';
 import { type Lang, type Meter, type SheetData } from '@/data/types';
 import { type Analysis } from '@/transcribe/analyze';
-import { canTranscribe, decodeFile, MAX_SECTION, prepare, runAnalysis, type Job } from '@/transcribe/client';
+import { canTranscribe, decodeFile, MAX_SECTION, transcribe, type Job } from '@/transcribe/client';
 import { DRUM_CLASSES, MIN_STRENGTH, type DrumClass } from '@/transcribe/detect';
 import { defaultReview, IMPORT_METERS, toSheet, type ReviewOptions } from '@/transcribe/quantize';
 import { Button } from '../Button/Button';
@@ -60,7 +60,7 @@ export function AudioImport({ open, lang = 'en', onCancel, onSave, inline }: Aud
   const [from, setFrom] = useState('0');
   const [to, setTo] = useState('');
   const [meter, setMeter] = useState<Meter>('4/4');
-  const [progress, setProgress] = useState<{ p: number; stage: string }>({ p: 0, stage: 'spectrum' });
+  const [progress, setProgress] = useState<{ p: number; stage: string }>({ p: 0, stage: 'download' });
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [review, setReview] = useState<ReviewOptions>(defaultReview);
   const [bpmText, setBpmText] = useState('');
@@ -116,12 +116,11 @@ export function AudioImport({ open, lang = 'en', onCancel, onSave, inline }: Aud
   async function analyse(): Promise<void> {
     if (!buf || partError) return;
     setError(null);
-    setProgress({ p: 0, stage: 'spectrum' });
+    setProgress({ p: 0, stage: 'download' });
     setStep('analysing');
     try {
       const start = Math.max(0, f0);
-      const samples = await prepare(buf, start, Math.min(f1, dur));
-      const j = runAnalysis(samples, (p, stage) => setProgress({ p, stage }));
+      const j = transcribe(buf, start, Math.min(f1, dur), (p, stage) => setProgress({ p, stage }));
       job.current = j;
       const a = await j.promise;
       job.current = null;
@@ -335,6 +334,11 @@ export function AudioImport({ open, lang = 'en', onCancel, onSave, inline }: Aud
             : c.none}
         </p>
         <p className="app-aimp__note">{c.draftNote}</p>
+        {analysis && analysis.source !== 'model' && (
+          <p className="app-aimp__note" data-testid="audio-basic">
+            {c.basic}
+          </p>
+        )}
       </div>
     );
 
