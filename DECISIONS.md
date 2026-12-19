@@ -425,6 +425,16 @@ audio button left the Sheets header.
   40/40 and snare 32/32 on their steps. MDB pop / rock, full mix: tempo right 87 % → 93 %, beat F 0.95 → 0.97,
   downbeat F 0.84 → 0.86, onset F unchanged (0.93).
 
+- **What two hands can play** (reported: snare + crash + hi-hat on one step, open and closed hi-hat together, ride and
+  ride bell together are impossible). `playable` (quantize.ts), applied on every review change: on one step at most
+  one of hi-hat / ride / crash is written — the crash first, else the stronger (the hand that keeps time is the one
+  that moves to the crash, and a hi-hat or ride "hit" under a crash is the crash's wash) — then at most two
+  hand-struck notes in all (snare, toms, the cymbal), the strongest; the kick is a foot and always stays. Open and
+  closed hi-hat cannot coincide by construction (one hi-hat lane, one mark per step), and ride bell, crash 2, cross
+  stick and the hi-hat pedal are not written at all (folded into ride, crash, snare, nothing). Dropped notes are also
+  left out of the evaluation's written hits. MDB onset F unchanged at 0.93: what was dropped was wrong or
+  unannotated.
+
 ## Code structure
 
 - `src/audio/` splits the bundle's audio into context + warm-up, clock, click sets, voice counts (URL-loaded with

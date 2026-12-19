@@ -97,7 +97,7 @@ trained on other data (the ADTOF datasets), so MDB Drums is a fair test of it; t
 stricter threshold for toms) were made on half of the tracks and checked on the other half. Toms remain the weakest
 lane. Speed for 120 s of music in Chromium on a 2-core machine: 2.7 s (DSP fallback: 7.4 s); more cores, faster.
 Not supported yet: 6/8, swing and triplets (the grid is straight 1/16), tempo changes, hi-hat pedal, cross stick,
-crash 2 and ride bell (folded into snare, crash, ride).
+crash 2 and ride bell (folded into snare, crash, ride). What two hands can play is enforced on every step: one of hi-hat / ride / crash (the crash first) and at most two hand-struck notes, the kick besides. A song read at half its tempo (83 for 166) is corrected when the snare's backbeat says so.
 
 The lanes the model does not name are decided by rules measured the same way (matched onsets, pop / rock full
 mixes): open hi-hat 96 %, crash vs ride 97 %, which tom 100 % right. Speed, 120 s of music in Chromium: about 1 s
