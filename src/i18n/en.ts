@@ -221,6 +221,8 @@ export const en = {
     slower: 'Slower',
     faster: 'Faster',
     tempo: 'Tempo',
+    presets: 'Common tempos',
+    presetTo: 'Set tempo to {n}',
     play: 'Play',
     stop: 'Stop',
     tap: 'Tap tempo',

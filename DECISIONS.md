@@ -170,6 +170,10 @@ editor writes one sheet 600 ms after the last edit.
   Play, −/+, Tap tempo, the kit pieces (already focus-free), the Reading-mode switch, library buttons.
 - **Reading mode centres the score** (owner): on a wide window the staff stops at its natural width and used to
   sit against the left edge; `app.css` centres each staff line (`margin-inline: auto`). Editing mode is unchanged.
+- **One-tap tempos under the slider** (owner, 19 Dec 2026): 60, 80, 100, 120, 150, 180, 200 (`TEMPO_PRESETS` in
+  `Metronome.tsx`; the owner named 100, 120, 150). Each is a plain number (no frame, owner's request) under the slider at
+  its own tempo with a small tick, in bold primary colour when the tempo matches; below 560 px they become an even row (at their tempo they would touch). Like the
+  segments, a click does not keep focus, so Space and ↑ ↓ keep working.
 
 ## Import audio (Dec 2026)
 

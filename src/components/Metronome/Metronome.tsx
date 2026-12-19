@@ -9,6 +9,9 @@ import { startClock } from '@/audio/clock';
 import { countWord, loadVoices, playVoice, voicesLoaded } from '@/audio/voice';
 import { ACC_SOUNDS, M_SETS, normalizeAccentSound, tone, type AccentSound } from '@/audio/tone';
 import { BPM_MAX, BPM_MIN, clampBpm } from '@/data/lanes';
+
+/** One-tap tempos under the slider (common practice and song tempos). */
+export const TEMPO_PRESETS = [60, 80, 100, 120, 150, 180, 200] as const;
 import { t } from '@/i18n';
 import { type Lang, type Meter } from '@/data/types';
 import { BeatIndicator } from '../BeatIndicator/BeatIndicator';
@@ -362,16 +365,34 @@ export function Metronome(props: MetronomeProps) {
         </div>
         <div className="tt-metro__range">
           <span className="tt-metro__lim">{BPM_MIN}</span>
-          <input
-            type="range"
-            min={BPM_MIN}
-            max={BPM_MAX}
-            value={bpm}
-            className="tt-range"
-            aria-label={c.tempo}
-            style={{ '--pct': ((bpm - BPM_MIN) / (BPM_MAX - BPM_MIN)) * 100 + '%' } as React.CSSProperties}
-            onChange={(e) => setBpm(+e.target.value)}
-          />
+          <div className="tt-metro__track">
+            <input
+              type="range"
+              min={BPM_MIN}
+              max={BPM_MAX}
+              value={bpm}
+              className="tt-range"
+              aria-label={c.tempo}
+              style={{ '--pct': ((bpm - BPM_MIN) / (BPM_MAX - BPM_MIN)) * 100 + '%' } as React.CSSProperties}
+              onChange={(e) => setBpm(+e.target.value)}
+            />
+            <div className="tt-metro__presets" role="group" aria-label={c.presets}>
+              {TEMPO_PRESETS.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  className={cx('tt-metro__preset', bpm === v && 'is-on')}
+                  style={{ '--at': (v - BPM_MIN) / (BPM_MAX - BPM_MIN) } as React.CSSProperties}
+                  aria-label={c.presetTo.replace('{n}', String(v))}
+                  aria-pressed={bpm === v}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setBpm(v)}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+          </div>
           <span className="tt-metro__lim">{BPM_MAX}</span>
         </div>
         <div className={cx('tt-metro__count', playing && 'is-live')}>

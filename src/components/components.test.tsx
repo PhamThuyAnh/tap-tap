@@ -201,6 +201,17 @@ describe('Metronome', () => {
     fireEvent.keyDown(window, { code: 'Space' });
     expect(onPlaying).toHaveBeenLastCalledWith(false);
   });
+  it('jumps to a common tempo with one tap and marks it', async () => {
+    const onBpm = vi.fn();
+    render(<Metronome mute onBpmChange={onBpm} />);
+    const preset = screen.getByRole('button', { name: 'Set tempo to 150' });
+    expect(preset).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(preset);
+    expect(onBpm).toHaveBeenLastCalledWith(150);
+    expect(preset).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('slider')).toHaveValue('150');
+  });
+
   it('ignores shortcuts while typing in a text field and clamps a typed tempo', async () => {
     const onBpm = vi.fn();
     render(<Metronome mute onBpmChange={onBpm} />);
