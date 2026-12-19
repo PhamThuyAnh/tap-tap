@@ -1,6 +1,5 @@
 /* Moves every base64 audio data URI out of the hand-off into real files:
-   - the recorded drum one-shots (SampleFocus) from reference/taptap-demo.html → sounds-private/<voice>.mp3 + manifest.json
-     (git-ignored: licensed for use inside the app only, never offered for download) */
+   - the recorded drum one-shots (SampleFocus, "Acoustic Drum Kit" collection) from reference/taptap-demo.html → public/sounds/drums/<voice>.mp3 + manifest.json */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,8 +38,8 @@ function writeAll(map, dir) {
 
 if (fs.existsSync(DEMO)) {
   const demo = fs.readFileSync(DEMO, 'utf8');
-  const drums = writeAll(extract(demo, 'window.TapTap.setDrumSamples('), path.join(ROOT, 'sounds-private'));
-  console.log(`drum samples: ${drums.n} files, ${drums.kb} KB → sounds-private/ (git-ignored)`);
+  const drums = writeAll(extract(demo, 'window.TapTap.setDrumSamples('), path.join(ROOT, 'public/sounds/drums'));
+  console.log(`drum samples: ${drums.n} files, ${drums.kb} KB → public/sounds/drums/`);
 } else {
   console.log('reference/taptap-demo.html not found: drum samples skipped (the app falls back to its synth voices)');
 }

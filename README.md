@@ -136,8 +136,7 @@ src/data/        types, lanes, sheet file format, sample sheets, IndexedDB + mig
 src/i18n/        English and Vietnamese strings
 src/components/  one folder per component (class names and CSS from the design system)
 src/app/         page wiring and preferences
-public/sounds/   spoken counts (voice/) and an empty drums/manifest.json placeholder; the real drum samples are
-                 served from the git-ignored sounds-private/ in dev and copied into dist/ by a local build
+public/sounds/   spoken counts (voice/) and the recorded drum samples (drums/, with manifest.json)
 ```
 
 The design hand-off (tokens, component docs, reference bundle) lives in `tap-tap-design-handoff/design-handoff/`.
@@ -152,10 +151,10 @@ Decisions taken while porting are in [DECISIONS.md](DECISIONS.md); the build pla
 - **Counting voice**: the spoken counts were generated with [Piper TTS](https://github.com/rhasspy/piper) and its
   `en_US-kristin-medium` voice, trained on public-domain [LibriVox](https://librivox.org) recordings; the clips
   (7 MP3s, 24 KB) are shipped in `public/sounds/voice/`.
-- **Drum samples**: the recorded one-shots come from [SampleFocus](https://samplefocus.com) under its standard
-  licence, which allows use inside an app but not redistribution as downloadable files. They are therefore **not in
-  this repository** and not in the public build (the kit falls back to its synthesised voices). Locally,
-  `npm run sounds` extracts them from the hand-off into the git-ignored `sounds-private/`.
+- **Drum samples**: the recorded one-shots come from the SampleFocus collection
+  [Acoustic Drum Kit](https://samplefocus.com/collections/acoustic-drum-kit), under SampleFocus' standard licence (owner's decision, 19 Dec 2026: shipped with
+  the app, the same set as the web demo); they are in `public/sounds/drums/` (see the README there), and
+  `npm run sounds` re-extracts them from the hand-off.
 - **Drum transcription model** (Import audio): ADTOF "Frame_RNN" by Mickaël Zehren, Mattia Alunno and Paolo
   Bientinesi ([paper](https://doi.org/10.3390/signals4040042), [code and weights](https://github.com/MZehren/ADTOF)),
   under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): non-commercial use, with attribution.

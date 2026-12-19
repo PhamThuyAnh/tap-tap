@@ -1,6 +1,6 @@
 {
   "name": "tap-tap",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "tap&tap — a metronome and drum sheet maker for drummers. Runs in the browser, keeps your sheets on your device.",

@@ -1,4 +1,5 @@
 import { AUDIO, onAudioWarm, track } from './context';
+import { metroOut } from './tone';
 
 /* Voice: every beat is counted aloud with the click underneath — "ONE! two three four" in every bar (up to six in
    6/8); beat 1 is an emphatic "ONE!" (same pitch as the other numbers, 3 dB louder and read with more force). Subdivisions (1/8, 1/8T, 1/16) stay clicks: a spoken syllable needs about 200 ms to be intelligible,
@@ -53,7 +54,8 @@ function voiceOut(ctx: AudioContext): AudioNode {
     lim.ratio.value = 12;
     lim.attack.value = 0.002;
     lim.release.value = 0.08;
-    lim.connect(ctx.destination);
+    /* the count is part of the metronome: same bus as its click, so their balance is unchanged */
+    lim.connect(metroOut(ctx));
     VOICE.bus = { ctx, node: lim };
   }
   return VOICE.bus.node;

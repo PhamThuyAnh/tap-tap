@@ -208,6 +208,8 @@ export const vi: Strings = {
     slower: 'Chậm hơn',
     faster: 'Nhanh hơn',
     tempo: 'Tempo',
+    presets: 'Tempo thường dùng',
+    presetTo: 'Đặt tempo {n}',
     play: 'Bắt đầu',
     stop: 'Dừng',
     tap: 'Tap tempo',
